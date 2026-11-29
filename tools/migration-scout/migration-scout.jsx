@@ -188,7 +188,10 @@ const BUNDLES = [
   { t: 10, usd: 49.99, max: 1 },
   { t: 20, usd: 99.99, max: 3 },
 ];
-const ALLIANCE_POINTS_PER_TICKET = 300000; // Alliance Shop, individual alliance points
+const ALLIANCE_POINTS_PER_TICKET = 300000; // Alliance Shop, a member's own alliance points
+// Restocking one ticket in the Alliance Shop costs the alliance's shared points,
+// and has to happen before a member can spend their own points on it.
+const ALLIANCE_POINTS_PER_RESTOCK = 150000;
 const BUNDLE_MAX_TICKETS = BUNDLES.reduce((a, b) => a + b.t * b.max, 0);
 
 function useTicketTable() {
@@ -389,16 +392,42 @@ function drawTicketImage({ world, rows, totals, money }) {
   const F = '"Geist", Inter, system-ui, sans-serif';
   const n = rows.length;
   const PAD = 48, COL_W = 440, GAP = 24, ROW_H = 46, HEAD_H = 236, COLHEAD_H = 34, FOOT_H = 64;
+  const STAT_GAP = 44, STAT_ROW_H = 54;
+
+  const stats = [["People", String(n)],
+    ...(totals.shop ? [["From Alliance Shop", String(totals.shop)], ["Points to restock", totals.restock.toLocaleString("en-US")]] : []),
+    ["Tickets to buy", String(totals.short)], ["Total cost", money(totals.usd)]];
+
+  // Measure each stat so the row can wrap instead of running off the canvas.
+  const mg = document.createElement("canvas").getContext("2d");
+  const statW = stats.map(([k, v]) => {
+    mg.font = `500 15px ${F}`; const kw = mg.measureText(k).width;
+    mg.font = `700 28px ${F}`; const vw = mg.measureText(v).width;
+    return Math.max(kw, vw);
+  });
+  // Greedy pack into rows of at most `avail` px; returns the row each stat sits in.
+  const packStats = (avail) => {
+    const place = []; let row = 0, x = 0;
+    statW.forEach((w, i) => {
+      if (i && x + w > avail) { row++; x = 0; }
+      place.push({ row, x });
+      x += w + STAT_GAP;
+    });
+    return { place, rows: row + 1 };
+  };
+
   let best = null;
   for (let cols = 1; cols <= 4; cols++) {
     if (cols > 1 && n <= (cols - 1) * 6) break;
     const per = Math.ceil(n / cols);
     const W = Math.max(960, PAD * 2 + cols * COL_W + (cols - 1) * GAP);
-    const H = HEAD_H + COLHEAD_H + per * ROW_H + FOOT_H;
+    const headH = HEAD_H + (packStats(W - PAD * 2).rows - 1) * STAT_ROW_H;
+    const H = headH + COLHEAD_H + per * ROW_H + FOOT_H;
     const score = Math.abs(Math.log((W / H) / 1.25));
-    if (!best || score < best.score) best = { cols, per, W, H, score };
+    if (!best || score < best.score) best = { cols, per, W, H, headH, score };
   }
-  const { cols, per, W, H } = best;
+  const { cols, per, W, H, headH } = best;
+  const statPlace = packStats(W - PAD * 2).place;
   const colW = (W - PAD * 2 - (cols - 1) * GAP) / cols;
 
   const cv = document.createElement("canvas");
@@ -430,20 +459,18 @@ function drawTicketImage({ world, rows, totals, money }) {
   txt(day, W - PAD, 55, { size: 18, color: C.mut, align: "right" });
   txt(`Migration tickets · World ${world}`, PAD, 108, { size: 40, weight: 700 });
 
-  const stats = [["People", String(n)], ...(totals.shop ? [["From Alliance Shop", String(totals.shop)]] : []),
-    ["Tickets to buy", String(totals.short)], ["Total cost", money(totals.usd)]];
-  let sx = PAD;
-  for (const [k, v] of stats) {
-    txt(k, sx, 160, { size: 15, weight: 500, color: C.mut });
-    const w = txt(v, sx, 192, { size: 28, weight: 700 });
-    sx += Math.max(w, g.measureText(k).width) + 44;
-  }
+  stats.forEach(([k, v], i) => {
+    const { row, x } = statPlace[i];
+    const sx = PAD + x, sy = 160 + row * STAT_ROW_H;
+    txt(k, sx, sy, { size: 15, weight: 500, color: C.mut });
+    txt(v, sx, sy + 32, { size: 28, weight: 700 });
+  });
 
   // columns: name | needed | shop | buy | cost
   const nums = [["Needed", 58], ["Shop", 52], ["Buy", 48], ["Cost", 92]];
   const numW = nums.reduce((a, x) => a + x[1], 0);
   for (let c = 0; c < cols; c++) {
-    const x0 = PAD + c * (colW + GAP), y0 = HEAD_H;
+    const x0 = PAD + c * (colW + GAP), y0 = headH;
     const list = rows.slice(c * per, (c + 1) * per);
     if (!list.length) continue;
     rr(x0, y0, colW, COLHEAD_H + list.length * ROW_H, 12, C.panel);
@@ -476,7 +503,7 @@ function drawTicketImage({ world, rows, totals, money }) {
   }
 
   // footer
-  txt("Shop = Alliance Shop tickets (300,000 points each) · Buy = tickets from Bundle Shop bundles · Prices in US dollars",
+  txt("Shop = Alliance Shop · 300,000 own points per ticket, 150,000 alliance points to restock · Buy = Bundle Shop, USD",
     PAD, H - 34, { size: 13.5, color: C.dim, max: W - PAD * 2 - 230 });
   txt("zephyrus44.github.io", W - PAD, H - 34, { size: 14, color: C.mut, align: "right" });
   return cv;
@@ -576,10 +603,12 @@ function TicketCalc({ world, people, setPeople }) {
   const totalShop = rows.reduce((a, r) => a + (r.fromShop || 0), 0);
   const totalShort = rows.reduce((a, r) => a + (r.short || 0), 0);
   const totalUsd = rows.reduce((a, r) => a + (r.buy ? r.buy.usd : 0), 0);
+  // what the alliance pays out of its shared points to restock those shop tickets
+  const totalRestock = totalShop * ALLIANCE_POINTS_PER_RESTOCK;
   // the find box and "hide covered" only filter what's shown; totals and the image use everyone
   const fq = findQ.trim().toLowerCase();
   const shown = rows.filter((r) => (!hideDone || r.short !== 0) && (!fq || (r.name + " " + (r.listed?.[1] || "")).toLowerCase().includes(fq)));
-  const imgOpts = () => ({ world, rows, totals: { shop: rows.reduce((a, r) => a + (r.fromShop || 0), 0), short: rows.reduce((a, r) => a + (r.short || 0), 0), usd: totalUsd }, money });
+  const imgOpts = () => ({ world, rows, totals: { shop: totalShop, restock: totalRestock, short: totalShort, usd: totalUsd }, money });
 
   const update = (name, patch) => setPeople(people.map((p) => (p.name === name ? { ...p, ...patch } : p)));
   const toggle = (p) => setPeople(chosen.has(p[0]) ? people.filter((x) => x.name !== p[0]) : [...people, { name: p[0], has: 0 }]);
@@ -625,7 +654,7 @@ function TicketCalc({ world, people, setPeople }) {
           } catch {}
         });
       }}
-      title="Individual alliance points. 300,000 buys 1 ticket in the Alliance Shop." />
+      title="This member's own alliance points. 300,000 buys 1 ticket in the Alliance Shop, and the alliance pays 150,000 of its shared points to restock each one." />
   );
   const bundleText = (r) => (r.buy && r.buy.pick.length ? r.buy.pick.map((b) => `${b.t}${b.count > 1 ? " ×" + b.count : ""}`).join(", ") : "");
   const removeBtn = (r) => <button className="ms-tk-x" aria-label={"Remove " + r.name} onClick={() => setPeople(people.filter((p) => p.name !== r.name))}>×</button>;
@@ -689,6 +718,12 @@ function TicketCalc({ world, people, setPeople }) {
             <div className="ms-stats">
               <div className="ms-stat"><div className="k">People</div><div className="v">{rows.length}</div></div>
               {!!totalShop && <div className="ms-stat"><div className="k">From Alliance Shop</div><div className="v">{totalShop}</div></div>}
+              {!!totalShop && (
+                <div className="ms-stat">
+                  <div className="k">Points to restock</div>
+                  <div className="v" title={`${totalShop} × ${ALLIANCE_POINTS_PER_RESTOCK.toLocaleString("en-US")} alliance points`}>{totalRestock.toLocaleString("en-US")}</div>
+                </div>
+              )}
               <div className="ms-stat"><div className="k">Tickets to buy</div><div className="v">{totalShort}</div></div>
               <div className="ms-stat"><div className="k">Total cost</div><div className="v">{money(totalUsd)}</div>
                 <a className="ms-link ms-tk-bundlelink" href="https://dengsden.com/avatar/bundles/#q=Migration" target="_blank" rel="noopener">See the bundles ↗</a></div>
@@ -778,8 +813,9 @@ function TicketCalc({ world, people, setPeople }) {
         at today's power: change it if their highest was more. Each player buys their own bundles. The Bundle Shop has
         2, 3, 5 and 10 ticket bundles ({BUNDLES.slice(0, 4).map((b) => money(b.usd)).join(", ")}) once each per migration,
         and the 20 ticket bundle ({money(99.99)}) up to 3 times; the table picks the cheapest mix that covers what's missing.
-        Tickets also come from the Alliance Shop for 300,000 individual alliance points each: enter a player's points
-        and the tickets they can get there are counted before bundles.
+        Tickets also come from the Alliance Shop for 300,000 of a player's own alliance points each: enter a player's points
+        and the tickets they can get there are counted before bundles. Each of those tickets has to be restocked first,
+        which costs the alliance 150,000 of its shared alliance points — <b>Points to restock</b> is that bill for everyone on the list.
         Prices are in US dollars.{" "}
         Ticket table and player power from{" "}
         <a className="ms-link" href="https://dengsden.com/avatar/migration/" target="_blank" rel="noopener">dengsden.com</a>.
