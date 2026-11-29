@@ -131,12 +131,12 @@ function useShareParams(params) {
 /* Upper Ring (vanguard) worlds take only a few migrants. The game picks them
  * when each migration event opens; dengsden.com publishes the picks and the
  * site's daily data job saves them to /data/deng-vanguard.json. */
-// "next" = dengsden.com's projected picks for the upcoming migration (the 5 worlds
+// "next" = dengsden.com's projected picks for the upcoming migration (the worlds
 // furthest above their era's average power today).
 const EMBED_VANGUARD = {
-  picked: "2026-10-31", worlds: [1023, 1031, 1054, 1058, 1090],
-  next: { event: "2026-11-28", as_of: "2026-11-15", worlds: [1023, 1018, 1081, 1073, 1031] },
-  history: { "2026-10-31": [1023, 1031, 1054, 1058, 1090] },
+  picked: "2026-11-28", worlds: [1018, 1023, 1025, 1031, 1034, 1041, 1054, 1057, 1058, 1073, 1081, 1095],
+  next: { event: "2026-12-26", as_of: "2026-11-28", worlds: [] },
+  history: { "2026-10-31": [1023, 1031, 1054, 1058, 1090], "2026-11-28": [1018, 1023, 1025, 1031, 1034, 1041, 1054, 1057, 1058, 1073, 1081, 1095] },
 };
 let vanguardPromise = null;
 function useVanguard() {
@@ -876,7 +876,7 @@ export default function MigrationScout() {
   // the latest pick made on or before the event from the saved history.
   const vg = (() => {
     const nx = vanguard.next;
-    if (nx && Array.isArray(nx.worlds) && start >= Date.parse(nx.event + "T00:00:00Z"))
+    if (nx && Array.isArray(nx.worlds) && nx.worlds.length && start >= Date.parse(nx.event + "T00:00:00Z"))
       return { kind: "next", worlds: nx.worlds, event: nx.event, as_of: nx.as_of };
     const hist = Object.entries(vanguard.history || {})
       .filter(([d]) => Date.parse(d + "T00:00:00Z") <= start)
@@ -1482,7 +1482,7 @@ export default function MigrationScout() {
           SvS brackets are consecutive blocks of 4 anchored at 1097
           (1097–1100, … 1997–2000).{" "}
           Vanguard (Upper Ring) worlds take only a few migrants. The game picks
-          them when each migration event opens: the 5 worlds furthest above their
+          them when each migration event opens: the worlds furthest above their
           era's average power. <span className="ms-vg" style={{ marginLeft: 0 }}>★</span> marks the actual
           picks for events that have opened;{" "}
           <span className="ms-vg next" style={{ marginLeft: 0 }}>☆</span> marks <a className="ms-link" href="https://dengsden.com/avatar/migration/vanguard/" target="_blank" rel="noopener">dengsden.com</a>'s projected picks
