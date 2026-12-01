@@ -209,8 +209,8 @@
       </div>
       <div class="mgrid" id="mgrid"></div>
       <div class="tog"><div><label for="idleDays"><b>Leave out inactive players</b></label><br><span class="muted" id="inactiveInfo"></span></div>
-        <div class="idle"><div class="row"><span class="muted">No change in</span><input id="idleDays" class="num" type="number" min="0" max="30" step="1" inputmode="numeric" aria-label="Days with no power change"><span class="muted">days</span></div>
-          <div class="seg" id="idlePresets" role="group" aria-label="Presets"><button data-d="0">Off</button><button data-d="7">7</button><button data-d="14">14</button><button data-d="30">30</button></div></div></div>
+        <div class="idle"><div class="row"><span class="muted">No change in</span><input id="idleDays" class="num" type="number" min="0" max="90" step="1" inputmode="numeric" aria-label="Days with no power change"><span class="muted">days</span></div>
+          <div class="seg" id="idlePresets" role="group" aria-label="Presets"><button data-d="0">Off</button><button data-d="7">7</button><button data-d="14">14</button><button data-d="30">30</button><button data-d="60">60</button></div></div></div>
       <div style="margin-top:12px"><button id="resetModel">Reset to defaults</button></div>
     </details>
   </div>
@@ -220,7 +220,7 @@
     <b>Schedule.</b> Rounds run 4 weeks on, 4 weeks off from Oct 3, 2026, so ◀ ▶ step 56 days. Each round: Announcement (5 days), Matching (1 day), Matching Reveal &amp; Prelude (5 days), Land of the Abyss (14 days), Closing (3 days). Eras are set by world age at the start of the round; warzones are set from power on Matching day.<br><br>
     <b>Vanguard.</b> Vanguard (Upper Ring) worlds take only a few migrants. The game picks them when each migration event opens: the worlds furthest above their era's average power. <span class="vg" style="margin-left:0">★</span> marks the actual picks for rounds that have had their migration. <span class="vg next" style="margin-left:0">☆</span> marks <a href="https://dengsden.com/avatar/migration/vanguard/" target="_blank" rel="noopener">dengsden.com</a>'s projected picks for the upcoming migration's round and later ones, based on today's standings. Lists are refreshed daily.<br><br>
     <b>Editor.</b> The editor moves players or whole alliances between worlds and recalculates each world's top-200 power from its top 400 players, so the players who move up to replace anyone leaving are counted. A moved player only counts in their new world if they make its top 200. Players marked inactive stop counting toward their world's power, and the next players move up. Migration rules are shown as warnings, not enforced.<br><br>
-    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in the chosen number of days (14 by default; lists are kept for 7, 14 and 30 days, and other numbers use the next longer one), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
+    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in the chosen number of days (14 by default; lists are kept for 7, 14, 30, 60 and 90 days, and other numbers use the nearest one; 60 and 90 days are built by chaining 30-day lists from earlier weeks), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
   </div>
 </div>
 
@@ -301,7 +301,8 @@ const save = (k, v) => { try { store?.setItem('egr2-' + k, v); } catch (e) {} };
 
 // inactive cutoff in days (0 = off): players whose power hasn't gone up in that long don't count
 // default 14 days (new key so earlier visitors pick up the new default)
-const clampIdle = (v) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(30, Math.max(0, v)) : 14; };
+const IDLE_LISTS = [7, 14, 30, 60, 90];   // inactive lists kept (days)
+const clampIdle = (v) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(90, Math.max(0, v)) : 14; };
 let IDLE_DAYS = clampIdle(saved('idleDays14', '14'));
 let EFF_DAYS = 0; // the cutoff actually in use (falls back to a longer list until the chosen one exists)
 let model = (() => { try { return { ...DEFAULT_MODEL, ...JSON.parse(saved('model', '{}')) }; } catch (e) { return { ...DEFAULT_MODEL }; } })();
@@ -396,11 +397,14 @@ function powerFor(start) {
       if (!IDLE_DAYS) return { vals: src.top200, tag: '' };
       const has = (k) => src.top200_active && src.top200_active[k] && Object.keys(src.top200_active[k]).length;
       // no change in 30 days implies no change in 14 or 7, so a longer list is a safe stand-in
-      const k = [7, 14, 30].find(k => k >= IDLE_DAYS && has(k));
+      // the next longer list leaves out only players idle at least that long; if none is
+      // ready yet, the longest shorter one stands in (it also leaves out some less idle players)
+      const k = IDLE_LISTS.find(k => k >= IDLE_DAYS && has(k)) || IDLE_LISTS.slice().reverse().find(k => k < IDLE_DAYS && has(k));
       if (!k) return { vals: src.top200, tag: ` <span class="acc">(inactive data not available)</span>` };
       EFF_DAYS = k;
-      return { vals: src.top200_active[k], tag: ` · no change in ${IDLE_DAYS}d left out` + (k === IDLE_DAYS ? '' : [7, 14, 30].includes(IDLE_DAYS)
-        ? ` <span class="acc">(using the ${k}-day list until ${IDLE_DAYS}-day data is ready)</span>`
+      const ready = IDLE_LISTS.includes(IDLE_DAYS) && !has(IDLE_DAYS);
+      return { vals: src.top200_active[k], tag: ` · no change in ${IDLE_DAYS}d left out` + (k === IDLE_DAYS ? ''
+        : ready || k < IDLE_DAYS ? ` <span class="acc">(using the ${k}-day list until ${IDLE_DAYS > 30 && !IDLE_LISTS.includes(IDLE_DAYS) ? 'a longer' : 'the ' + IDLE_DAYS + '-day'} list is ready)</span>`
         : ` <span class="acc">(using the ${k}-day list, the nearest one available)</span>`) };
     };
     const past = (src) => src && mday <= Date.parse(src.taken_at);
@@ -507,10 +511,11 @@ function loadPlayers(w) {
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(d => { PLAYERS[w] = { taken_at: d.taken_at, players: d.players.map(([n, t, p, ...f]) => ({ n, t: t || '', p: +p,
       // inactive flags for 7/14/30 days: 1, 0 or null (older lists had other values here: ignored)
-      idle: f.length === 3 && f.every(v => v === null || v === 0 || v === 1) ? { 7: f[0], 14: f[1], 30: f[0] === 0 ? 0 : f[2] } : {} })) };
+      idle: (f.length === 3 || f.length === 5) && f.every(v => v === null || v === 0 || v === 1)
+        ? { 7: f[0], 14: f[1], 30: f[0] === 0 ? 0 : f[2], 60: f[3] ?? null, 90: f[4] ?? null } : {} })) };
       // a list where nobody changed power means the window is older than the world: not known
       const ps = PLAYERS[w].players;
-      [7, 14, 30].forEach(k => { if (ps.length && !ps.some(x => x.idle[k] === 0)) ps.forEach(x => { if (x.idle[k] != null) x.idle[k] = null; }); });
+      IDLE_LISTS.forEach(k => { if (ps.length && !ps.some(x => x.idle[k] === 0)) ps.forEach(x => { if (x.idle[k] != null) x.idle[k] = null; }); });
       render(); })
     .catch(() => { PLAYERS[w] = 'missing'; render(); });
 }
@@ -720,9 +725,9 @@ function render() {
   const power = powerFor(start);
   TOPN = power.n;
   const since = (DATA.top200 && DATA.top200.active_since) || {};
-  const avail = [7, 14, 30].filter(k => typeof since === 'object' && since[k]);
+  const avail = IDLE_LISTS.filter(k => typeof since === 'object' && since[k]);
   $('inactiveInfo').textContent = "Players whose power hasn't changed at all in the chosen time don't count, and the next players move up into the top 200. " +
-    (avail.length ? `Lists are kept for ${avail.join(', ')} days; any other number up to 30 uses the next longer list. 0 counts everyone.` : 'Inactive data isn\'t available right now.') +
+    (avail.length ? `Lists ready: ${avail.join(', ')} days; any other number up to 90 uses the nearest of these.${avail.includes(60) ? '' : ' The 60-day list is ready from Dec 31 and the 90-day list from Jan 28 (they are built from earlier weeks).'} 0 counts everyone.` : 'Inactive data isn\'t available right now.') +
     (power.n === 100 ? ' Not used for the October round, which was matched on top 100.' : '');
   const actual = actualFor(base) || actualFor(start);
   const actualZ = actualZones(base) || actualZones(start);
