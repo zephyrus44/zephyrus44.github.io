@@ -33,6 +33,16 @@ PAGES = 8          # 8 x 50 = top 400
 PAUSE = 0.5
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out"
 FORCE = "--force" in sys.argv
+WHEN_NEEDED = "--when-needed" in sys.argv   # scheduled runs: weekly, plus daily around each round's Matching day
+
+
+def needed(today):
+    """Thursdays, and every day from a Glowworm's Ruse round's first day (migration opens
+    then and players move between worlds) through its Matching day (day 6)."""
+    if today.weekday() == 3:
+        return True
+    k = (today - datetime(2026, 10, 3)).days % 56   # rounds every 56 days from Oct 3, 2026
+    return 0 <= k <= 5
 calls = 0
 
 
@@ -59,6 +69,9 @@ def clean(name):
 
 
 def main():
+    if WHEN_NEEDED and not FORCE and not needed(datetime.utcnow()):
+        print("Not a refresh day")
+        return 0
     meta = get("meta")
     taken = meta["snapshot"]["taken_at"]
     idx_path = os.path.join(OUT, "index.json")

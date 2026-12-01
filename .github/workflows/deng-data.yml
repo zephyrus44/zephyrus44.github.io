@@ -44,8 +44,16 @@ jobs:
               /tmp/vanguard.json > /tmp/vanguard-out.json
             mv /tmp/vanguard-out.json data/deng-vanguard.json
           fi
-          # Keep each round's actual warzones once they appear
-          START=$(jq -r '.start // empty | todate | .[0:10]' /tmp/svs.json)
+          # Each world's top-200 power (daily, from Deng's Den's server list)
+          if curl -fsS -A "$UA" https://dengsden.com/avatar/api/server-list -o /tmp/server-list.json \
+             && jq -e 'length > 0 and (.[0].top200 != null)' /tmp/server-list.json > /dev/null; then
+            jq -c --arg t "$(jq -r .taken_at /tmp/servers.json)" \
+              '{taken_at: $t, top200: (map(select(.top200 != null) | {key: (.server|tostring), value: .top200}) | from_entries)}' \
+              /tmp/server-list.json > data/deng-top200.json
+            cp data/deng-top200.json "data/history/top200-$DAY.json"
+          fi
+          # Keep each round's actual warzones once they appear (filed under the round's first day)
+          START=$(jq -r '.round // (.start // empty | todate | .[0:10]) // empty' /tmp/svs.json)
           if [ -n "$START" ] && [ "$(jq '.worlds | length' /tmp/svs.json)" -gt 0 ]; then
             cp /tmp/svs.json "data/history/svs-$START.json"
           fi
