@@ -216,7 +216,7 @@
     <b>Schedule.</b> Rounds run 4 weeks on, 4 weeks off from Oct 3, 2026, so ◀ ▶ step 56 days. Each round: Announcement (5 days), Matching (1 day), Matching Reveal &amp; Prelude (5 days), Land of the Abyss (14 days), Closing (3 days). Eras are set by world age at the start of the round; warzones are set from power on Matching day.<br><br>
     <b>Vanguard.</b> Vanguard (Upper Ring) worlds take only a few migrants. The game picks them when each migration event opens: the worlds furthest above their era's average power. <span class="vg" style="margin-left:0">★</span> marks the actual picks for rounds that have had their migration. <span class="vg next" style="margin-left:0">☆</span> marks <a href="https://dengsden.com/avatar/migration/vanguard/" target="_blank" rel="noopener">dengsden.com</a>'s projected picks for the upcoming migration's round and later ones, based on today's standings. Lists are refreshed daily.<br><br>
     <b>Editor.</b> The editor moves players or whole alliances between worlds and recalculates each world's top-200 power from its top 400 players, so the players who move up to replace anyone leaving are counted. A moved player only counts in their new world if they make its top 200. Players marked inactive stop counting toward their world's power, and the next players move up. Migration rules are shown as warnings, not enforced.<br><br>
-    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, and top-200 totals are added up weekly from its player rankings, on Thursdays, the weekday Matching falls on. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in 7, 14 or 30 days (14 by default), using dengsden.com's power-change lists, refreshed weekly. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
+    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in 7, 14 or 30 days (14 by default), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
   </div>
 </div>
 
@@ -302,8 +302,19 @@ let EFF_DAYS = 0; // the cutoff actually in use (falls back to a longer list unt
 let model = (() => { try { return { ...DEFAULT_MODEL, ...JSON.parse(saved('model', '{}')) }; } catch (e) { return { ...DEFAULT_MODEL }; } })();
 
 // ---------- Data (live files from your site, else built-in snapshot) ----------
-const DATA = { power: EMBED_POWER, powerSrc: 'built-in snapshot', svs: EMBED_SVS, history: { '2026-10-08': EMBED_MATCH },
-  top200: typeof EMBED_TOP200 !== 'undefined' ? EMBED_TOP200 : null, history200: {} };
+const DATA = { power: EMBED_POWER, powerSrc: 'built-in snapshot', history: { '2026-10-08': EMBED_MATCH },
+  top200: typeof EMBED_TOP200 !== 'undefined' ? EMBED_TOP200 : null, history200: {},
+  daily200: null, dailyHist200: {},          // Deng's Den's own top-200 totals, daily
+  svsRounds: { '2026-10-03': EMBED_SVS } };  // actual warzones by round (first day)
+// Deng's Den's warzone file, in the shape used here
+function normSvs(v) {
+  if (!v || !Array.isArray(v.worlds) || !v.worlds.length) return null;
+  const round = v.round || (v.start ? new Date(v.start * 1000).toISOString().slice(0, 10) : null);
+  if (!round) return null;
+  return { round, worlds: v.worlds.map(w => ({ warzone: w.warzone, era: w.era,
+    servers: w.servers.map(x => typeof x === 'object' ? x.server : x),
+    winner: w.winner && typeof w.winner === 'object' ? w.winner.server : w.winner })) };
+}
 const getJSON = (url) => fetch(url, { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status));
 // Vanguard (Upper Ring) worlds: picked by the game when each migration event opens,
 // published by dengsden.com and saved daily to /data/deng-vanguard.json.
@@ -348,16 +359,21 @@ async function loadData() {
     if (t && t.top200 && Object.keys(t.top200).length) DATA.top200 = t;
   } catch (e) {}
   try {
-    const v = await getJSON('/data/deng-svs.json');
-    if (v && Array.isArray(v.worlds)) DATA.svs = { start: v.start, worlds: v.worlds.map(w => ({ warzone: w.warzone, era: w.era, servers: w.servers.map(x => x.server), winner: w.winner?.server })) };
+    const v = normSvs(await getJSON('/data/deng-svs.json'));
+    if (v) DATA.svsRounds[v.round] = v;
+  } catch (e) {}
+  try {
+    const d = await getJSON('/data/deng-top200.json');
+    if (d && d.top200 && Object.keys(d.top200).length) DATA.daily200 = d;
   } catch (e) {}
   render();
 }
 // Warzones are set on the Matching day (day 6 of the round). Past rounds use that day's
 // snapshot, upcoming rounds the latest. Matchmaking used each world's top-100 power
 // through the October round and top-200 power from the Nov 28 round on. Deng's Den
-// publishes top-100 totals; top-200 totals are added up weekly from its player
-// rankings (.github/workflows/deng-players.yml, on the deng-players branch).
+// publishes daily top-100 and top-200 totals (.github/workflows/deng-data.yml). The
+// inactive share comes from player lists (.github/workflows/deng-players.yml, on the
+// deng-players branch): weekly, and daily from each round's first day to Matching day.
 const MATCH_OFFSET = 5;
 const TOP200_FROM = Date.UTC(2026, 10, 20); // rounds matched on or after this use top 200
 const histCache = {};
@@ -368,7 +384,7 @@ function histFetch(key, url, store) {
 }
 function powerFor(start) {
   const mday = start + MATCH_OFFSET * DAY, day = toInput(mday);
-  if (mday >= TOP200_FROM && DATA.top200) {
+  if (mday >= TOP200_FROM && (DATA.top200 || DATA.daily200)) {
     // optionally leave out inactive players (no power gained in 14 days)
     const pick = (src) => {
       EFF_DAYS = 0;
@@ -380,13 +396,34 @@ function powerFor(start) {
       EFF_DAYS = k;
       return { vals: src.top200_active[k], tag: ` · no change in ${IDLE_DAYS}d left out` + (k !== IDLE_DAYS ? ` <span class="acc">(using the ${k}-day list until ${IDLE_DAYS}-day data is ready)</span>` : '') };
     };
-    if (mday <= Date.parse(DATA.top200.taken_at)) {
-      const h = DATA.history200[day];
-      if (h) { const v = pick(h); return { vals: v.vals, n: 200, label: 'top 200 · Matching day (' + fmtShort(mday) + ')' + v.tag }; }
-      histFetch('200:' + day, `${PLAYERS_BASE}history/top200-${day}.json`, DATA.history200);
+    const past = (src) => src && mday <= Date.parse(src.taken_at);
+    // player-list totals (weekly; daily around Matching day): the inactive share comes from these
+    let pl = DATA.top200, plDay = false;
+    if (past(pl)) {
+      if (DATA.history200[day]) { pl = DATA.history200[day]; plDay = true; }
+      else histFetch('200:' + day, `${PLAYERS_BASE}history/top200-${day}.json`, DATA.history200);
     }
-    const v = pick(DATA.top200);
-    return { vals: v.vals, n: 200, taken_at: DATA.top200.taken_at, label: 'top 200 · latest (' + fmtShort(Date.parse(DATA.top200.taken_at)) + ')' + v.tag };
+    // Deng's Den's daily top-200 totals: Matching day's for past rounds, else the latest
+    let tot = null;
+    if (DATA.daily200) {
+      if (!past(DATA.daily200)) tot = DATA.daily200;
+      else if (DATA.dailyHist200[day]) tot = DATA.dailyHist200[day];
+      else histFetch('d200:' + day, `/data/history/top200-${day}.json`, DATA.dailyHist200);
+    }
+    const v = pl ? pick(pl) : { vals: null, tag: '' };
+    if (tot) {
+      const vals = {};
+      for (const k of Object.keys(tot.top200)) {
+        const all = pl && pl.top200[k], act = v.vals && v.vals[k];
+        vals[k] = EFF_DAYS && all && act != null ? tot.top200[k] * act / all : tot.top200[k];
+      }
+      const when = past(tot) ? 'Matching day (' + fmtShort(mday) + ')' : 'latest (' + fmtShort(Date.parse(tot.taken_at)) + ')';
+      const stale = EFF_DAYS && pl.taken_at.slice(0, 10) !== tot.taken_at.slice(0, 10)
+        ? ` <span class="acc">(inactive share from ${fmtShort(Date.parse(pl.taken_at))})</span>` : '';
+      return { vals, n: 200, taken_at: tot.taken_at, label: 'top 200 · ' + when + v.tag + stale };
+    }
+    if (!pl) return { vals: {}, n: 200, label: 'top 200 <span class="acc">(loading)</span>' };
+    return { vals: v.vals, n: 200, taken_at: pl.taken_at, label: 'top 200 · ' + (plDay ? 'Matching day (' + fmtShort(mday) + ')' : 'latest (' + fmtShort(Date.parse(pl.taken_at)) + ')') + v.tag };
   }
   const note = mday >= TOP200_FROM ? ' <span class="acc">(top-200 totals unavailable)</span>' : '';
   if (mday <= Date.parse(DATA.power.taken_at)) {
@@ -397,16 +434,23 @@ function powerFor(start) {
   return { vals: DATA.power.top100, n: 100, taken_at: DATA.power.taken_at, label: 'top 100 · latest (' + fmtShort(Date.parse(DATA.power.taken_at)) + ')' + note };
 }
 // Actual warzones for a round, if Deng has them
+function svsFor(start) {
+  const key = toInput(start);
+  if (key in DATA.svsRounds) return DATA.svsRounds[key];
+  DATA.svsRounds[key] = null;  // look for a saved copy once
+  getJSON(`/data/history/svs-${key}.json`).then(v => { const n = normSvs(v); if (n) { DATA.svsRounds[key] = n; render(); } }).catch(() => {});
+  return null;
+}
 function actualFor(start) {
-  const sv = DATA.svs;
-  if (!sv || !sv.worlds?.length || sv.start * 1000 !== start) return null;
+  const sv = svsFor(start);
+  if (!sv) return null;
   const map = {}; sv.worlds.forEach(w => w.servers.forEach(s => map[s] = w.warzone));
   return map;
 }
 
 function actualZones(start) {
-  const sv = DATA.svs;
-  if (!sv || !sv.worlds?.length || sv.start * 1000 !== start) return null;
+  const sv = svsFor(start);
+  if (!sv) return null;
   const out = {};
   sv.worlds.slice().sort((a, b) => a.warzone - b.warzone)
     .forEach(w => (out[w.era] = out[w.era] || []).push({ n: w.warzone, servers: w.servers.map(x => 1000 + x), winner: w.winner ? 1000 + w.winner : null }));

@@ -7,8 +7,9 @@ name: Update player lists
 
 on:
   schedule:
-    - cron: "17 9 * * 4"   # Thursdays 09:17 UTC, after Deng's Den's 08:00 snapshot.
-                           # Matching day is always a Thursday, so rounds get same-day numbers.
+    - cron: "17 9 * * *"   # 09:17 UTC, after Deng's Den's 08:00 snapshot. The script only
+                           # refreshes on Thursdays and from each round's first day through
+                           # its Matching day (players move between worlds in that window).
   workflow_dispatch:          # run by hand from the Actions tab
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
           fi
 
       - name: Download from Deng's Den
-        run: python3 .github/scripts/deng_players.py out
+        run: python3 .github/scripts/deng_players.py out ${{ github.event_name == 'schedule' && '--when-needed' || '' }}
 
       - name: Publish to the deng-players branch
         run: |
