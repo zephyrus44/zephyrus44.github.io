@@ -198,6 +198,15 @@ details summary::-webkit-details-marker{display:none}
 .dgrp .sep{width:1px;align-self:stretch;background:var(--line-strong);margin:3px 3px}
 .dgrp svg.ln{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hud .snapbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.imgmodal{position:fixed;inset:0;z-index:2000;background:rgba(6,8,12,.86);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:10px}
+.imgbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:10px;padding:8px 10px}
+.imgbar b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imgbtns{display:flex;gap:6px;flex-wrap:wrap}
+.imgbtns .btn{min-height:36px}
+.imgnote{margin:0;text-align:center;color:var(--muted);font-size:12.5px}
+.imgscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg)}
+.imgscroll img{display:block;width:100%;height:auto;-webkit-touch-callout:default;user-select:auto}
+@media (max-width:600px){.imgbar b{flex-basis:100%}.imgbtns{width:100%}.imgbtns .btn{flex:1;justify-content:center}}
 .snapmenu{position:absolute;right:calc(52px + env(safe-area-inset-right,0px));bottom:10px;background:var(--panel);border:1px solid var(--line-strong);border-radius:9px;padding:3px;display:flex;flex-direction:column;gap:2px;box-shadow:0 4px 12px rgba(0,0,0,.16);z-index:6;min-width:170px}
 .snapmenu button{border:0;background:transparent;text-align:left;border-radius:6px;padding:7px 10px;font-size:12.5px;font-weight:600;color:var(--fg);cursor:pointer;display:flex;flex-direction:column;gap:1px}
 .snapmenu button:hover{background:var(--bg)}
@@ -1722,6 +1731,10 @@ async function saveImage(r,label){
   clone.querySelector("#vp").setAttribute("transform","");
   const img=clone.querySelector("#bgimg");
   if(img&&S.bg){try{img.setAttribute("href",await mapDataURL());}catch(e){img.remove();}} else if(img) img.remove();
+  // structure pictures (Ziggurat, Great Trees, Grand Bazaar) must be embedded, or they come out blank
+  const icons=[...clone.querySelectorAll("image")].filter(el=>el!==img&&/icons\//.test(el.getAttribute("href")||""));
+  const inl={}; await Promise.all([...new Set(icons.map(el=>el.getAttribute("href")))].map(h=>fetch(h).then(x=>x.blob()).then(bl=>new Promise(ok=>{const fr=new FileReader(); fr.onload=()=>{inl[h]=fr.result; ok();}; fr.onerror=()=>ok(); fr.readAsDataURL(bl);})).catch(()=>{})));
+  icons.forEach(el=>{const d=inl[el.getAttribute("href")]; if(d) el.setAttribute("href",d);});
   clone.setAttribute("viewBox",`${r.x} ${r.y} ${r.w} ${r.h}`); clone.setAttribute("width",W); clone.setAttribute("height",H);
   clone.removeAttribute("style"); clone.removeAttribute("class");
   const css=getComputedStyle(document.documentElement), bg=css.getPropertyValue("--bg").trim()||"#0f1115", fg=css.getPropertyValue("--fg").trim()||"#e8eaef", mu=css.getPropertyValue("--muted").trim()||"#8d95a5";
@@ -1738,11 +1751,33 @@ async function saveImage(r,label){
     c.font=`400 ${12.5*sc}px ${font}`; c.fillStyle=mu; const ev=toYMD(evStart()), phl=`Phase ${S.ph+1} · ${S.phases[S.ph].name} · ${fmtDay(evStart())} round`; c.fillText(phl,x,y); x+=c.measureText(phl).width+22*sc;
     used.forEach(al=>{c.fillStyle=al.color; c.beginPath(); c.arc(x+6*sc,y,6*sc,0,7); c.fill(); x+=17*sc; c.fillStyle=fg; c.font=`600 ${12.5*sc}px ${font}`; c.fillText(al.name,x,y); x+=c.measureText(al.name).width+16*sc;});
     cv.toBlob(blob=>{if(!blob){snapToast("Couldn't save the image."); return;}
-      const name=`glowworms-ruse-${ev}-phase-${S.ph+1}-${label}.png`, url=URL.createObjectURL(blob), l=document.createElement("a");
-      l.href=url; l.download=name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); snapToast("Image saved");},"image/png");
+      showImage(blob,`glowworms-ruse-${ev}-phase-${S.ph+1}-${label}.png`,`Phase ${S.ph+1}: ${S.phases[S.ph].name}`);},"image/png");
   };
   pic.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml);
 }
+/* image preview: share to Photos/Files where the device supports it, otherwise download (or press and hold on a phone) */
+let imgPrev=null;
+function closeImage(){const m=$("imgModal"); if(m) m.remove(); if(imgPrev){URL.revokeObjectURL(imgPrev.url); imgPrev=null;} document.documentElement.style.overflow="";}
+function canShareFile(f){try{return !!(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]}));}catch(e){return false;}}
+function showImage(blob,name,title){
+  closeImage();
+  let file=null; try{file=new File([blob],name,{type:"image/png"});}catch(e){}
+  imgPrev={blob,name,file,url:URL.createObjectURL(blob)};
+  const share=canShareFile(file), m=document.createElement("div");
+  m.id="imgModal"; m.className="imgmodal"; m.setAttribute("role","dialog"); m.setAttribute("aria-label","Image preview");
+  m.innerHTML=`<div class="imgbar"><b>${esc(title)}</b><span class="imgbtns">`+
+    (share?'<button class="btn primary" data-img="share">Save to Photos / Share</button><button class="btn" data-img="dl">Download</button>':'<button class="btn primary" data-img="dl">Download</button>')+
+    '<button class="btn ghost" data-img="close">Close</button></span></div>'+
+    `<div class="imgscroll"><img src="${imgPrev.url}" alt="Preview of the saved image"></div>`+
+    (share?"":'<p class="imgnote">On a phone you can also press and hold the image to save it.</p>');
+  document.body.appendChild(m); document.documentElement.style.overflow="hidden";
+  m.addEventListener("click",e=>{const b=e.target.closest("[data-img]"); if(!b){if(e.target===m) closeImage(); return;}
+    const a=b.dataset.img;
+    if(a==="close") closeImage();
+    else if(a==="share") navigator.share({files:[imgPrev.file],title:"Glowworm's Ruse"}).catch(err=>{if(err&&err.name!=="AbortError") snapToast("Sharing didn’t work here. Use Download, or press and hold the image.");});
+    else if(a==="dl") saveFile(imgPrev.name,imgPrev.blob,"Image saved");});
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("imgModal")) closeImage();});
 const viewRect=()=>{const r=wrap.getBoundingClientRect(); return {x:-V.x/V.s,y:-V.y/V.s,w:r.width/V.s,h:r.height/V.s};};
 $("zsnap").onclick=e=>{e.stopPropagation(); const m=$("snapMenu"); m.hidden=!m.hidden; $("zsnap").setAttribute("aria-expanded",String(!m.hidden));};
 document.addEventListener("pointerdown",e=>{if(!$("snapMenu").hidden&&!e.target.closest("#snapMenu,#zsnap")){$("snapMenu").hidden=true; $("zsnap").setAttribute("aria-expanded","false");}});
