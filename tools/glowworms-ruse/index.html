@@ -717,7 +717,8 @@ function keyIcon(ty){const T=TOK[ty], t=TY[ty];
 const mr=t=>{const r=TY[t].r; return r>20?4.4:r>12?2.8:1.8;};
 
 function paint(){ $("map").classList.toggle("nomk",!S.mk);
-  const svg=$("map"), g=GOALS[S.goal];
+  // the goal highlight only shows while marking targets or claiming; Details and Draw show the plain map
+  const svg=$("map"), g=(S.mode==="plan"||S.mode==="claim")?GOALS[S.goal]:null;
   svg.classList.toggle("bgon",S.bg); svg.classList.toggle("dim",!!g&&g.ty!==ANY);
   $("bgimg").style.display=S.bg?"":"none"; $("bgimg").setAttribute("opacity",S.bgOp/100);
   ml.style.display=S.mk?"":"none";
@@ -882,7 +883,7 @@ function updateModebar(){
   else if(!S.alliances.length){mb.hidden=false; mb.textContent="Add an alliance to start claiming";}
   else {const a=alById(S.active); mb.hidden=!a; if(a) mb.textContent="Claiming for "+(a.name||"alliance");}
 }
-function setMode(m){S.mode=m; $("mInfo").setAttribute("aria-pressed",String(m==="info")); if(m!=="info") $("infocard").hidden=true; $("mPlan").setAttribute("aria-pressed",String(m==="plan")); $("mClaim").setAttribute("aria-pressed",String(m==="claim")); $("mDraw").setAttribute("aria-pressed",String(m==="draw")); save(); renderDetail(); updateModebar(); if(typeof renderTools==="function") renderTools();}
+function setMode(m){S.mode=m; $("mInfo").setAttribute("aria-pressed",String(m==="info")); if(m!=="info") $("infocard").hidden=true; $("mPlan").setAttribute("aria-pressed",String(m==="plan")); $("mClaim").setAttribute("aria-pressed",String(m==="claim")); $("mDraw").setAttribute("aria-pressed",String(m==="draw")); save(); paint(); renderDetail(); updateModebar(); if(typeof renderTools==="function") renderTools();}
 function renderAll(){paint(); renderEvent(); renderGoals(); renderAlliances(); updateModebar(); if(typeof paintShapes==="function") paintShapes();}
 $("mInfo").onclick=()=>setMode("info"); $("mPlan").onclick=()=>setMode("plan"); $("mClaim").onclick=()=>setMode("claim"); $("mDraw").onclick=()=>setMode("draw");
 $("addAl").onclick=()=>{const keepDraw=S.mode==="draw";const used=new Set(S.alliances.map(a=>a.color)); const c=PALETTE.find(p=>!used.has(p))||PALETTE[0];
