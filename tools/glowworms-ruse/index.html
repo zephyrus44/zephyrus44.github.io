@@ -112,7 +112,9 @@ svg#map{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gate:hover rect{stroke-width:2.2}
 .hud{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:10px;display:flex;flex-direction:column;gap:6px}
 .hud button{width:34px;height:34px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);font-size:17px;font-weight:600;cursor:pointer}
-.legend{position:absolute;left:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 70px)}
+.mapbl{position:absolute;left:10px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 64px);max-height:calc(100% - 20px);pointer-events:none;z-index:3}
+.mapbl>*{pointer-events:auto}
+.legend{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted);display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:100%}
 .legend label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .legend input[type=range]{width:80px}
 .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.18);min-width:170px;z-index:5}
@@ -216,7 +218,8 @@ details summary::-webkit-details-marker{display:none}
 }
 @media (max-width:600px){
   .stage{grid-template-columns:22px 1fr;grid-template-rows:18px 1fr}
-  .legend{left:6px;bottom:6px;gap:4px 10px;padding:4px 8px;font-size:11.5px;max-width:calc(100% - 54px)}
+  .mapbl{left:6px;bottom:6px;gap:4px;max-width:calc(100% - 48px);max-height:calc(100% - 12px)}
+  .legend{gap:4px 10px;padding:4px 8px;font-size:11.5px}
   .legend input[type=checkbox]{width:15px!important;height:15px!important;margin:0}
   .legend input[type=range]{width:56px;min-height:0!important;height:16px}
   .legend label{gap:5px}
@@ -274,7 +277,7 @@ details summary::-webkit-details-marker{display:none}
 #map.nomk .slab{opacity:0!important}
 #map.lz1 .slab.s.fade,#map.lz2 .slab.fade{opacity:.4}
 .tok.mk-dim + .slab,.slab.mk-dim{opacity:0!important}
-.mapkey{position:absolute;left:10px;bottom:56px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:min(330px,calc(100% - 70px));box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:3;max-height:calc(100% - 120px);overflow:auto}
+.mapkey{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:min(330px,100%);box-sizing:border-box;box-shadow:0 4px 12px rgba(0,0,0,.25);flex:0 1 auto;min-height:0;overflow:auto}
 .mapkey .khead{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin-bottom:6px}
 .mapkey .kbtn{border:1px solid var(--line-strong);background:var(--panel);border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:600;cursor:pointer;color:var(--fg)}
 .mapkey .key{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;font-size:11.5px}
@@ -493,13 +496,16 @@ select.pin{border-color:var(--line);background:var(--bg);cursor:pointer;padding:
         <div class="dgrp"><button id="dUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7.5 4.5 12 9 16.5M5 12h9.5a5 5 0 0 1 0 10H12"/></svg></button><button id="dRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7.5 19.5 12 15 16.5M19 12H9.5a5 5 0 0 0 0 10H12"/></svg></button></div>
         <div class="dhint" id="dhint"></div>
       </div>
-      <div class="mapkey" id="mapkey"><div class="khead"><span>Key</span><button class="kbtn" id="kMin">Hide</button></div><div class="key mkkey" id="mkkey"></div><div class="key" id="mkey"></div></div><div id="mksel" hidden></div>
+      <div id="mksel" hidden></div>
+      <div class="mapbl">
+      <div class="mapkey" id="mapkey"><div class="khead"><span>Key</span><button class="kbtn" id="kMin">Hide</button></div><div class="key mkkey" id="mkkey"></div><div class="key" id="mkey"></div></div>
       <div class="legend" id="legend">
         <label><input type="checkbox" id="bgChk"> Game map</label>
         <input type="range" id="bgOp" min="15" max="100" value="65" aria-label="Map overlay opacity">
         <label><input type="checkbox" id="mkChk" checked> Markers</label>
         <label id="ghLbl"><input type="checkbox" id="ghChk"> Previous phase</label>
         <span class="phstep" id="phStep"><button id="phPrev" aria-label="Previous phase">&#9664;</button><span>Ph.<span id="phNum">1</span></span><b id="phName"></b><button id="phNext" aria-label="Next phase">&#9654;</button></span>
+      </div>
       </div>
       <div class="hud"><button class="lvchip" id="lvChip" hidden></button><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit map" style="font-size:13px">⤢</button><button id="zsnap" class="snapbtn" aria-label="Save image" title="Save image" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 8.5h3.2l1.6-2.5h6.4l1.6 2.5H20v10H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg></button></div>
       <div class="snapmenu" id="snapMenu" hidden>
