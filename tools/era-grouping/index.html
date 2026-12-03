@@ -205,7 +205,7 @@
       <summary>Matchup model</summary>
       <div class="note" style="margin-top:8px">
         Each world's score is its <b>top-200 power</b> (top 100 for the October round) × (1 + <b>age bonus</b>). The youngest world in the era gets no bonus and the oldest gets the full amount. Worlds are ranked by score and split into groups of 4, strongest first.
-        The defaults reproduce October with <span id="fitStat"></span>.
+        The defaults are fitted to the actual warzones of past rounds: <span id="fitStat"></span>.
       </div>
       <div class="mgrid" id="mgrid"></div>
       <div class="tog"><div><label for="idleDays"><b>Leave out inactive players</b></label><br><span class="muted" id="inactiveInfo"></span></div>
@@ -220,7 +220,7 @@
     <b>Schedule.</b> Rounds run 4 weeks on, 4 weeks off from Oct 3, 2026, so ◀ ▶ step 56 days. Each round: Announcement (5 days), Matching (1 day), Matching Reveal &amp; Prelude (5 days), Land of the Abyss (14 days), Closing (3 days). Eras are set by world age at the start of the round; warzones are set from power on Matching day.<br><br>
     <b>Vanguard.</b> Vanguard (Upper Ring) worlds take only a few migrants. The game picks them when each migration event opens: the worlds furthest above their era's average power. <span class="vg" style="margin-left:0">★</span> marks the actual picks for rounds that have had their migration. <span class="vg next" style="margin-left:0">☆</span> marks <a href="https://dengsden.com/avatar/migration/vanguard/" target="_blank" rel="noopener">dengsden.com</a>'s projected picks for the upcoming migration's round and later ones, based on today's standings. Lists are refreshed daily.<br><br>
     <b>Editor.</b> The editor moves players or whole alliances between worlds and recalculates each world's top-200 power from its top 400 players, so the players who move up to replace anyone leaving are counted. A moved player only counts in their new world if they make its top 200. Players marked inactive stop counting toward their world's power, and the next players move up. Migration rules are shown as warnings, not enforced.<br><br>
-    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in the chosen number of days (14 by default; lists are kept for 7, 14, 30, 60 and 90 days, and other numbers use the nearest one; 60 and 90 days are built by chaining 30-day lists from earlier weeks), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
+    <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in the chosen number of days (7 by default; lists are kept for 7, 14, 30, 60 and 90 days, and other numbers use the nearest one; 60 and 90 days are built by chaining 30-day lists from earlier weeks), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
   </div>
 </div>
 
@@ -281,9 +281,9 @@ const ERAS = [
 ];
 const eraOf = (age) => ERAS.find(e => age >= e.min && age <= e.max);
 const DEFAULT_MODEL = {
-  Mythic:    { bonus: 70, curve: 3 },
+  Mythic:    { bonus: 160, curve: 3 },
   Dominance: { bonus: 0,  curve: 1 },
-  Conquest:  { bonus: 0,  curve: 1 },
+  Conquest:  { bonus: 10, curve: 1 },
   Clash:     { bonus: 0,  curve: 1 },
   Frontier:  { bonus: 0,  curve: 1 },
 };
@@ -303,9 +303,9 @@ const save = (k, v) => { try { store?.setItem('egr2-' + k, v); } catch (e) {} };
 // default 14 days (new key so earlier visitors pick up the new default)
 const IDLE_LISTS = [7, 14, 30, 60, 90];   // inactive lists kept (days)
 const clampIdle = (v) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(90, Math.max(0, v)) : 14; };
-let IDLE_DAYS = clampIdle(saved('idleDays14', '14'));
+let IDLE_DAYS = clampIdle(saved('idleDays2', '7'));
 let EFF_DAYS = 0; // the cutoff actually in use (falls back to a longer list until the chosen one exists)
-let model = (() => { try { return { ...DEFAULT_MODEL, ...JSON.parse(saved('model', '{}')) }; } catch (e) { return { ...DEFAULT_MODEL }; } })();
+let model = (() => { try { return { ...DEFAULT_MODEL, ...JSON.parse(saved('model2', '{}')) }; } catch (e) { return { ...DEFAULT_MODEL }; } })();
 
 // ---------- Data (live files from your site, else built-in snapshot) ----------
 const DATA = { power: EMBED_POWER, powerSrc: 'built-in snapshot', history: { '2026-10-08': EMBED_MATCH },
@@ -848,7 +848,7 @@ function renderModel() {
   $('mgrid').innerHTML = ERAS.filter(e => !e.none).map(e => {
     const m = model[e.name];
     return `<div><span class="dot" style="background:${e.color}"></span>${e.name}</div>
-      <div class="row"><input type="range" min="0" max="150" step="5" value="${m.bonus}" data-era="${e.name}" data-k="bonus"><span class="mono" style="min-width:52px;text-align:right">+${m.bonus}%</span></div>
+      <div class="row"><input type="range" min="0" max="200" step="5" value="${m.bonus}" data-era="${e.name}" data-k="bonus"><span class="mono" style="min-width:52px;text-align:right">+${m.bonus}%</span></div>
       <select class="sel" data-era="${e.name}" data-k="curve">
         <option value="1"${m.curve == 1 ? ' selected' : ''}>Straight</option>
         <option value="3"${m.curve == 3 ? ' selected' : ''}>Curved</option>
@@ -858,12 +858,12 @@ function renderModel() {
 $('mgrid').addEventListener('input', (ev) => {
   const el = ev.target; if (!el.dataset.era) return;
   model[el.dataset.era] = { ...model[el.dataset.era], [el.dataset.k]: Number(el.value) };
-  save('model', JSON.stringify(model));
+  save('model2', JSON.stringify(model));
   if (el.type === 'range') el.nextElementSibling.textContent = '+' + el.value + '%';
   render();
 });
 function setIdle(v) {
-  IDLE_DAYS = clampIdle(v); save('idleDays14', String(IDLE_DAYS));
+  IDLE_DAYS = clampIdle(v); save('idleDays2', String(IDLE_DAYS));
   $('idleDays').value = String(IDLE_DAYS);
   document.querySelectorAll('#idlePresets button').forEach(b => b.classList.toggle('on', +b.dataset.d === IDLE_DAYS));
   render();
@@ -872,7 +872,7 @@ $('idleDays').value = String(IDLE_DAYS);
 document.querySelectorAll('#idlePresets button').forEach(b => { b.classList.toggle('on', +b.dataset.d === IDLE_DAYS); b.addEventListener('click', () => setIdle(b.dataset.d)); });
 $('idleDays').addEventListener('change', (ev) => setIdle(ev.target.value === '' ? 0 : ev.target.value));
 $('idleDays').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
-$('resetModel').onclick = () => { model = JSON.parse(JSON.stringify(DEFAULT_MODEL)); save('model', JSON.stringify(model)); renderModel(); render(); };
+$('resetModel').onclick = () => { model = JSON.parse(JSON.stringify(DEFAULT_MODEL)); save('model2', JSON.stringify(model)); renderModel(); render(); };
 
 $('tbody').addEventListener('click', (ev) => {
   const v = ev.target.closest('[data-view]');
@@ -917,7 +917,7 @@ $('offset').value = /^-?\d+$/.test(urlQ.get('offset') || '') ? urlQ.get('offset'
 $('server').value = /^\d+$/.test(urlQ.get('server') || '') ? urlQ.get('server') : (urlQ.toString() ? '' : saved('server', ''));
 if (urlQ.get('mode') === 'edit') MODE = 'edit';
 if (urlQ.get('moves')) { const m = decMoves(urlQ.get('moves')); if (m) { MOVES = m; MODE = 'edit'; saveMoves(); } }
-$('fitStat').textContent = '72 of 96 worlds in their exact warzone and 95 of 96 within one';
+$('fitStat').textContent = 'the round starting Nov 28 comes out with 98 of 104 worlds in their exact warzone and all 104 within one; October, matched before inactive players could be left out, 70 of 96';
 renderModel();
 render();
 loadData();
