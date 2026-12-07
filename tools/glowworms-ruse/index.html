@@ -71,6 +71,18 @@ h2{font-size:11px;font-weight:600;margin:0;text-transform:uppercase;letter-spaci
 .ph .d{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ph.past{opacity:.55}.ph.now{background:var(--accent-soft)}.ph.now i{background:var(--accent)}.ph.now b{color:var(--accent)}
 .evsub{color:var(--muted);font-size:12px;padding:2px 6px}
+.evkey{border-top:1px solid var(--line);padding-top:8px;font-size:12.5px}
+.evkey summary{cursor:pointer;font-weight:600;color:var(--fg);list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
+.evkey summary::-webkit-details-marker{display:none}
+.evkey summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+.evkey[open] summary::before{transform:rotate(45deg)}
+.evkh{font-size:11.5px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+.evkh small{font-weight:400}
+.evkt{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+.evkt span{color:var(--muted)}
+.evkt span small{display:block;font-size:11px;opacity:.8}
+.evkt b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.evkn{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .alli{display:flex;flex-direction:column;gap:4px}
 .al{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent;cursor:pointer}
@@ -436,6 +448,30 @@ select.pin{border-color:var(--line);background:var(--bg);cursor:pointer;padding:
       </div>
       <div class="evgrid" id="evInfo"></div>
       <div class="row"><span class="sub" id="evNote" style="flex:1"></span><button class="btn ghost" id="evReset" hidden>Use estimate</button></div>
+      <details class="evkey">
+        <summary>Prelude buffs &amp; key numbers</summary>
+        <div class="evkh">Prelude World Ranking buffs <small>(apply in the Land of the Abyss)</small></div>
+        <div class="evkt">
+          <span>1st</span><b>All Damage +5% · March Speed +25%</b>
+          <span>2nd</span><b>All Damage +3% · March Speed +20%</b>
+          <span>3rd</span><b>All Damage +1% · March Speed +15%</b>
+          <span>4th</span><b>March Speed +10%</b>
+        </div>
+        <p class="evkn">Defeating NPCs during the Prelude gives double ranking points. Anyone can join the Prelude, whatever their Town Hall level.</p>
+        <div class="evkh">Land of the Abyss</div>
+        <div class="evkt">
+          <span>Stronghold durability</span><b>4,000</b>
+          <span>Crab Spider defeat</span><b>60,000 points</b>
+          <span>To enter</span><b>Town Hall 20 · Chapter Quest 4</b>
+        </div>
+        <div class="evkh">Minimum score to be ranked</div>
+        <div class="evkt">
+          <span>Valor <small>War Points</small></span><b>10,000,000</b>
+          <span>Devotion <small>Lightstone donated</small></span><b>200,000</b>
+          <span>Mastery <small>Lightcore Research</small></span><b>50</b>
+        </div>
+        <p class="evkn">After the event, Domination rewards can be claimed for 71 hours. At least 25% of Benders retired in the Abyss return (up to 50% with the Abyssal Pass).</p>
+      </details>
     </section>
 
     <section class="card" id="cardGoals">
@@ -553,8 +589,8 @@ const CH=[
 ].map(([n,t,m,ty,st])=>({id:"c"+n,n,title:t,m,ty,start:st,end:st+864e5}));
 /* Event schedule: rounds every 56 days from Oct 3, 2026 (00:00 UTC), same as the Era Grouping calculator.
    Announcement 5d, Matching 1d, Reveal & Prelude 5d, Land of the Abyss 14d, Closing 3d.
-   Chapter 1 opens 10d 22h after the round starts, then one chapter per day. */
-const DAYMS=864e5, EV_ANCHOR=Date.UTC(2026,9,3), EV_CYCLE=56*DAYMS, EV_LEN=28*DAYMS, CH_OFF=CH[0].start-EV_ANCHOR;
+   Chapter times are in CH_H below. */
+const DAYMS=864e5, EV_ANCHOR=Date.UTC(2026,9,3), EV_CYCLE=56*DAYMS, EV_LEN=28*DAYMS;
 const estStart=(now=Date.now())=>{let k=Math.floor((now-EV_ANCHOR)/EV_CYCLE); let st=EV_ANCHOR+k*EV_CYCLE; if(now>=st+EV_LEN) st+=EV_CYCLE; return st;};
 /* Zone unlocks, as offsets from the round start (00:00 UTC). Taken from the Dec 2026 round schedule. */
 const HR=36e5, UNL=[
@@ -607,8 +643,10 @@ const STC={target:"#ffffff",captured:"#f5a524",restored:"#22c55e"};
 const evStart=()=>{const v=S.evStart; return (typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v))?fromYMD(v):estStart();};
 /* Chapters open daily at 22:00 UTC, except Zone 2 (Ch.5 Oracle, Sat 18:00 and Ch.6 Grand Bazaar, Sun 18:00) per the Nov 25, 2026 update.
    Each chapter stays current until the next one opens. */
-const CH_EARLY={5:4*36e5,6:4*36e5};
-function applySchedule(){const st=evStart(); CH.forEach((c,i)=>{c.start=st+CH_OFF+i*DAYMS-(CH_EARLY[c.n]||0);}); CH.forEach((c,i)=>{c.end=CH[i+1]?CH[i+1].start:c.start+DAYMS;});}
+/* Chapter opening times in hours after the round starts (00:00 UTC). Ch.1 opens with the Land of the Abyss (day 11) and lasts 22h;
+   Zone 2 opens Sat 18:00, Grand Bazaars run 30h, Zone 3 connecting Gates open Fri 22:00, and the Ziggurat runs 51h to the end (Nov 25, 2026 update). */
+const CH_H=[264,286,310,334,354,378,408,432,456,480,502,526,550], CH_END_H=601;
+function applySchedule(){const st=evStart(); CH.forEach((c,i)=>{c.start=st+CH_H[i]*HR;}); CH.forEach((c,i)=>{c.end=CH[i+1]?CH[i+1].start:st+CH_END_H*HR;});}
 applySchedule();
 if(!S.goal){const nx=CH.find(c=>!S.chDone[c.id]&&c.end>Date.now()); S.goal=nx?nx.id:"c13";}
 
@@ -689,14 +727,14 @@ const INFO={
  "Z2:Level_2_Base":{fc:R(20,1000,"5m",5,"150K",1)},
  "Z3:Level_3_Base":{fc:R(20,500,"5m",5,"150K",1)},
  "Z4:Level_4_Base":{fc:R(20,1000,"5m",5,"150K",1)},
- "Z1:Bastion":{sp:[["Total Damage Against Shattered Skulls","+40%"],["All Resource Gathering Speed","+50%"]]},
- "Z1:Plagued_Great_Tree":{sp:[["Bounty Hunt","Officers of the alliance that captured and restored it can use Bounty Hunt"]],fc:R(200,1500,"1h",1,"500K",1)},
+ "Z1:Bastion":{sp:[["Total Damage Against Shattered Skulls","+40%"],["All Resource Gathering Speed","+50%"]],fc:R(200,1500,"1h",1,"500K",1)},
+ "Z1:Plagued_Great_Tree":{sp:[["Bounty Hunt","Officers of the alliance that captured and restored it can use Bounty Hunt to summon a Crab Spider in Zone 2"]],fc:R(200,1500,"1h",1,"500K",1)},
  "Z1:Temple_of_Conquest":{sp:[["All Benders' ATK","+20%"]],fc:R(200,1500,"1h",1,"500K",1)},
  "Z1:Temple_of_Protection":{sp:[["All Benders' DEF","+20%"]],fc:R(200,1500,"1h",1,"500K",1)},
  "Z2:Grand_Bazaar":{sp:[["Bazaar","Leaders from the World that captured and restored it can buy from the Bazaar"]],fc:R(1000,6000,"1h",5,"500K",5)},
  "Z2:Orancle_of_Discovery":{sp:[["Research Speed","+10%"]],fc:R(500,3000,"1h",3,"500K",3)},
  "Z2:Oracle_of_Recovery":{sp:[["Healing Speed","+10%"]],fc:R(500,3000,"1h",3,"500K",3)},
- "Z3:Corrupted_Great_Tree":{sp:[["Bounty Hunt","Officers of the alliance that captured and restored it can use Bounty Hunt"]],fc:R(200,2000,"1h",1,"500K",1)},
+ "Z3:Corrupted_Great_Tree":{sp:[["Bounty Hunt","Officers of the alliance that captured and restored it can use Bounty Hunt to summon a Crab Spider in Zone 3"]],fc:R(200,2000,"1h",1,"500K",1)},
  "Z3:Pantheon_of_Might":{sp:[["Normal Damage","+20%"]],fc:R(200,2000,"1h",1,"500K",1)},
  "Z3:Pantheon_of_Mystery":{sp:[["Skill Damage","+10%"]],fc:R(200,2000,"1h",1,"500K",1)},
  "Z3:Restorative_Site":{sp:[["Healing Cost Reduction","+20%"]],fc:R(200,2000,"1h",1,"500K",1)},
