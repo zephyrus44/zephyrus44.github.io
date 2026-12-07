@@ -731,6 +731,15 @@ function timeSheet(){
      draw();
    });
 }
+function itemsOf(sv,k,q){q=(q||'').toLowerCase().trim();const arr=sv[k]||[];if(!q)return arr;
+  return arr.filter(x=>x[1].toLowerCase().includes(q)).sort((a,b)=>(a[1].toLowerCase().startsWith(q)?0:1)-(b[1].toLowerCase().startsWith(q)?0:1))}
+const tokOf=(k,x)=>k==='ch'?'<#'+x[0]+'>':k==='ro'?'<@&'+x[0]+'>':'<@'+x[0]+'>';
+function labelOf(k,x){
+  if(k==='ch')return '<b style="font-weight:600">'+chIcon(x[2])+' '+escH(x[1])+'</b>';
+  if(k==='ro')return '<b style="font-weight:600'+(Number(x[2])?';color:'+hex(x[2]):'')+'">@'+escH(x[1])+'</b>';
+  return '<b style="font-weight:600">@'+escH(x[1])+'</b>';
+}
+function srvOptions(sel){return SERVERS.map(x=>'<option value="'+escH(x.id)+'"'+(sel&&x.id===sel.id?' selected':'')+'>'+escH(x.name)+'</option>').join('')}
 function mentionSheet(tab){
   const sv=curSrv();let k=tab||(sv?'ch':'id');
   const tabs=[['ch','Channels'],['ro','Roles'],['me','Members'],['id','By ID']];
