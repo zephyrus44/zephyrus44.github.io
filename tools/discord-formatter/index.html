@@ -917,6 +917,27 @@ function emojiSheet(){
    });
 }
 const LANGS=[['','Plain','No colors'],['diff','diff','+ lines green, - lines red'],['ansi','ansi','Custom colors (desktop)'],['py','py','# comments gray'],['js','js',''],['cs','cs',''],['cpp','cpp',''],['css','css',''],['json','json',''],['yaml','yaml',''],['lua','lua',''],['sql','sql','']];
+const DIV_STY=[['━','Heavy'],['─','Thin'],['═','Double'],['┅','Dashed'],['▬','Bar'],['•','Dots']];
+const DIV_LEN=[['Short',18],['Phone',34],['Wide',60]];
+function dividerSheet(){
+  let ch='━',n=34;try{ch=localStorage.getItem('dfmt-div-ch')||ch;n=+localStorage.getItem('dfmt-div-n')||n}catch(_){}
+  sheet('Divider','<div class="lbl" style="margin-bottom:8px">Style</div><div class="chips" id="dvS" style="margin-bottom:14px">'+DIV_STY.map(x=>'<button class="chip" data-c="'+x[0]+'"><span style="letter-spacing:-1px">'+x[0].repeat(3)+'</span> '+x[1]+'</button>').join('')+'</div>'+
+   '<div class="lbl" style="margin-bottom:8px">Length</div><div class="chips" id="dvL" style="margin-bottom:10px">'+DIV_LEN.map(x=>'<button class="chip" data-n="'+x[1]+'">'+x[0]+' · '+x[1]+'</button>').join('')+'</div>'+
+   '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><input type="range" id="dvR" min="6" max="80" style="flex:1;accent-color:var(--acc)"><span id="dvN" style="font-variant-numeric:tabular-nums;font-weight:700;width:2.5em;text-align:right"></span></div>'+
+   '<div class="prev dc" id="dvP" style="overflow:hidden;white-space:nowrap"></div>'+
+   '<p class="hint">Phone fits one line on most phones in Discord. On a narrower screen a long divider wraps onto two lines, so go shorter if that happens.</p>'+
+   '<div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="dvGo">Insert divider</button></div>',sh=>{
+     const R2=sh.querySelector('#dvR');
+     const draw=()=>{sh.querySelectorAll('#dvS .chip').forEach(c=>c.classList.toggle('on',c.dataset.c===ch));sh.querySelectorAll('#dvL .chip').forEach(c=>c.classList.toggle('on',+c.dataset.n===n));
+       R2.value=n;sh.querySelector('#dvN').textContent=n;sh.querySelector('#dvP').textContent=ch.repeat(n)};
+     sh.querySelector('#dvS').onclick=e=>{const b=T(e).closest('[data-c]');if(b){ch=b.dataset.c;draw()}};
+     sh.querySelector('#dvL').onclick=e=>{const b=T(e).closest('[data-n]');if(b){n=+b.dataset.n;draw()}};
+     R2.oninput=()=>{n=+R2.value;draw()};
+     sh.querySelector('[data-x]').onclick=closeSheet;
+     sh.querySelector('#dvGo').onclick=()=>{try{localStorage.setItem('dfmt-div-ch',ch);localStorage.setItem('dfmt-div-n',String(n))}catch(_){}closeSheet();insertBlock(ch.repeat(n))};
+     draw();
+   });
+}
 function codeSheet(){
   sheet('Code box','<p class="hint" style="margin-top:-4px">Puts the selected text in a code box. The language sets the colors.</p><div class="rows">'+
    LANGS.map(l=>'<button class="row" data-l="'+l[0]+'"><span><b style="font-weight:600">'+l[1]+'</b>'+(l[2]?'<br><span class="hint" style="margin:0">'+l[2]+'</span>':'')+'</span><span class="c">```'+l[0]+'</span></button>').join('')+'</div>',sh=>{
@@ -979,7 +1000,7 @@ function refSheet(){
 const ACT={b:()=>wrap('**'),i:()=>wrap('*'),u:()=>wrap('__'),s:()=>wrap('~~'),sp:()=>wrap('||'),ic:()=>wrap('`'),
   h1:()=>heading('# '),h2:()=>heading('## '),h3:()=>heading('### '),sub:()=>heading('-# '),
   ul:()=>list(false),ol:()=>list(true),nest,q:quote,mq:mquote,
-  cb:codeSheet,color:colorSheet,zebra:zebraSheet,hr:()=>insertBlock('━'.repeat(22)),
+  cb:codeSheet,color:colorSheet,zebra:zebraSheet,hr:dividerSheet,
   link:linkSheet,time:timeSheet,mention:mentionSheet,emoji:emojiSheet,
   esc:escapeSel,clr:clearFmt,undo:()=>undoRedo(-1),redo:()=>undoRedo(1)};
 function run(a){if(a==='done'){const x=document.activeElement;if(x&&x.blur)x.blur();setTimeout(kbState,0);return}if(!ACT[a])return;if(a!=='undo'&&a!=='redo'){if(mode==='live')captureLive();else sel={s:ta.selectionStart,e:ta.selectionEnd}}ACT[a]()}
