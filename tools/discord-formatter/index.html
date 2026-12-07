@@ -661,6 +661,7 @@ function toast(msg,act){
 }
 function sheet(title,html,mount){
   const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
+  $('#toast').classList.remove('on');
   $('#shT').textContent=title;shB.innerHTML=html;scrim.classList.add('on');
   if(mount)mount(shB);const f=shB.querySelector('input:not([type=checkbox]),.chip,.row,button');if(f&&matchMedia('(min-width:601px)').matches)setTimeout(()=>f.focus(),30);
 }
@@ -814,13 +815,13 @@ function mergeServers(list){list.forEach(n=>{const i=SERVERS.findIndex(x=>x.id==
 function serversSheet(back){
   sheet('Servers','<div id="svL"></div>'+
    '<div class="lbl" style="margin:20px 0 8px">Add to server</div>'+
-   '<div class="f"><select class="in" id="aS" aria-label="Server"></select></div><div class="f" id="aSNf" hidden><input class="in" id="aSN" placeholder="New server name"></div>'+
+   '<div class="f"><select class="in" id="aS" aria-label="Server"></select></div><div class="f" id="aSNf" hidden><input class="in" id="aSN" placeholder="New server name"><input class="in" id="aSI" placeholder="Server ID (optional)" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:8px"></div>'+
    '<div class="lbl" style="margin:14px 0 6px">Bulk add from a Discord message</div>'+
-   '<p class="hint" style="margin-top:0">In Discord, send a message that mentions the channels, roles and people you want (#announcements @Moderators @Alex…), plus any server emojis. Long-press or right-click it, choose <b>Copy Text</b>, and paste it here.</p>'+
+   '<p class="hint" style="margin-top:0">In Discord, send a message that mentions the channels, roles and people you want (#announcements @Moderators @Alex…), plus any server emojis. Long-press or right-click it, choose <b>Copy Text</b>, and paste it here. Channel links from <b>Copy Link</b> work too.</p>'+
    '<textarea class="in" id="bP" placeholder="Paste the copied message" style="height:76px;padding:10px 12px;font:13px/1.4 \'JetBrains Mono\',monospace;resize:vertical"></textarea>'+
    '<div class="acts"><button class="btn" id="bFind">Find mentions</button></div><div id="bList"></div>'+
    '<div class="lbl" style="margin:18px 0 8px">Add one by hand</div>'+
-   '<div class="addg"><select class="in" id="aK" aria-label="Type"><option value="ch">Channel</option><option value="ro">Role</option><option value="me">Member</option></select><input class="in" id="aN" placeholder="Name"><input class="in" id="aI" inputmode="numeric" placeholder="ID"></div>'+
+   '<div class="addg"><select class="in" id="aK" aria-label="Type"><option value="ch">Channel</option><option value="ro">Role</option><option value="me">Member</option></select><input class="in" id="aN" placeholder="Name"><input class="in" id="aI" placeholder="ID or link" autocomplete="off" autocapitalize="off" spellcheck="false"></div>'+
    '<p class="hint">Copy IDs with Developer Mode on (User Settings → Advanced), then right-click or long-press → Copy ID.</p>'+
    '<div class="acts"><button class="btn" id="aGo">Add</button></div>'+
    '<div class="lbl" style="margin:22px 0 6px">Import a file or backup</div>'+
@@ -845,21 +846,27 @@ function serversSheet(back){
      sh.querySelector('#svF').onchange=async e=>{const f=e.target.files[0];if(f)doImport(await f.text());e.target.value=''};
      sh.querySelector('#svI').onclick=()=>{const t=sh.querySelector('#svP').value.trim();if(!t)return sh.querySelector('#svP').focus();doImport(t)};
      sh.querySelector('#aGo').onclick=()=>{
-       const k=sh.querySelector('#aK').value,n=sh.querySelector('#aN').value.trim().replace(/^[#@]/,''),id=sh.querySelector('#aI').value.replace(/\D/g,'');
-       if(!n)return sh.querySelector('#aN').focus();if(id.length<5)return sh.querySelector('#aI').focus();
-       const sv=targetSrv();if(!sv)return;
+       const k=sh.querySelector('#aK').value,n=sh.querySelector('#aN').value.trim().replace(/^[#@]/,''),raw=sh.querySelector('#aI').value.trim();
+       let id='',gid='';const lk=raw.match(/channels\/(\d{5,25})\/(\d{5,25})/),mt=raw.match(/<(?:#|@&|@!?)(\d{5,25})>/);
+       if(lk){gid=lk[1];id=lk[2]}else if(mt)id=mt[1];else if(/^\d{5,25}$/.test(raw.replace(/\s/g,'')))id=raw.replace(/\s/g,'');
+       if(!n)return sh.querySelector('#aN').focus();if(!id){toast('Paste an ID, a channel link, or a mention code');return sh.querySelector('#aI').focus()}
+       const sv=targetSrv(gid);if(!sv)return;
        const row=k==='ch'?[id,n,0,'']:k==='ro'?[id,n,0]:[id,n];
        sv[k]=sv[k].filter(x=>x[0]!==id);sv[k].push(row);sv.at=Date.now();persistServers([sv]);
        sh.querySelector('#aN').value='';sh.querySelector('#aI').value='';drawL();toast('Added '+(k==='ch'?'#':'@')+n);
      };
-     const targetSrv=()=>{if(aS.value==='__new'){const nm=sh.querySelector('#aSN').value.trim();if(!nm){sh.querySelector('#aSN').focus();return null}
-         const sv={id:'local'+Date.now(),name:nm.slice(0,100),ch:[],ro:[],me:[],em:[],at:Date.now()};SERVERS.push(sv);setActive(sv.id);return sv}
+     const targetSrv=(gidHint)=>{if(aS.value==='__new'){const nm=sh.querySelector('#aSN').value.trim();if(!nm){sh.querySelector('#aSN').focus();return null}
+         const gid=(sh.querySelector('#aSI').value.match(/\d{15,25}/)||[])[0]||gidHint;
+         if(gid){const ex=SERVERS.find(x=>x.id===gid);if(ex){setActive(ex.id);return ex}}
+         const sv={id:gid||'local'+Date.now(),name:nm.slice(0,100),ch:[],ro:[],me:[],em:[],at:Date.now()};SERVERS.push(sv);setActive(sv.id);return sv}
        return SERVERS.find(x=>x.id===aS.value)||null};
      const bList=sh.querySelector('#bList');let found=[];
      sh.querySelector('#bFind').onclick=()=>{
        const t=sh.querySelector('#bP').value.replace(/\\</g,'<');const seen=new Set();found=[];
-       for(const m of t.matchAll(/<(@!?|@&|#)(\d{5,25})>/g)){const k=m[1]==='#'?'ch':m[1]==='@&'?'ro':'me',id=m[2];if(seen.has(k+id))continue;seen.add(k+id);
-         const known=(MAP[k][id]||[])[1]||'';found.push({k,id,known})}
+       const linkGid=(t.match(/channels\/(\d{5,25})\/\d{5,25}/)||[])[1];
+       const hits=[];for(const m of t.matchAll(/channels\/\d{5,25}\/(\d{5,25})/g))hits.push([m.index,'ch',m[1]]);
+       for(const m of t.matchAll(/<(@!?|@&|#)(\d{5,25})>/g))hits.push([m.index,m[1]==='#'?'ch':m[1]==='@&'?'ro':'me',m[2]]);
+       hits.sort((a,b)=>a[0]-b[0]).forEach(([,k,id])=>{if(seen.has(k+id))return;seen.add(k+id);found.push({k,id,known:(MAP[k][id]||[])[1]||''})});
        const emo=[];const seenE=new Set();for(const m of t.matchAll(/<(a?):(\w{2,32}):(\d{5,25})>/g)){if(seenE.has(m[3]))continue;seenE.add(m[3]);emo.push([m[3],m[2],m[1]?1:0])}
        if(emo.length){const sv=targetSrv();if(!sv)return;emo.forEach(e=>{sv.em=(sv.em||[]).filter(x=>x[0]!==e[0]);sv.em.push(e)});sv.at=Date.now();persistServers([sv]);drawL();
          toast('Saved '+emo.length+' emoji'+(emo.length>1?'s':'')+' to '+sv.name)}
@@ -871,7 +878,7 @@ function serversSheet(back){
        const first=bList.querySelector('input[value=""]')||bList.querySelector('input');if(first)first.focus();
        bList.querySelectorAll('input').forEach(inp=>inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const nx=bList.querySelector('input[data-bi="'+(+inp.dataset.bi+1)+'"]');nx?nx.focus():bList.querySelector('#bSave').click()}}));
        bList.querySelector('#bSave').onclick=()=>{
-         const sv=targetSrv();if(!sv)return;let n=0,skip=0;
+         const sv=targetSrv(linkGid);if(!sv)return;let n=0,skip=0;
          found.forEach((f,i)=>{const nm=bList.querySelector('[data-bi="'+i+'"]').value.trim().replace(/^[#@]/,'');if(!nm){skip++;return}
            const row=f.k==='ch'?[f.id,nm,0,'']:f.k==='ro'?[f.id,nm,0]:[f.id,nm];const old=sv[f.k].find(x=>x[0]===f.id);
            if(old&&f.k==='ch'){row[2]=old[2];row[3]=old[3]}if(old&&f.k==='ro')row[2]=old[2];
