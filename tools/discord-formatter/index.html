@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<!-- og -->
+<meta name="description" content="Write Discord messages with formatting, colors, timestamps and mentions, then copy them into Discord.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ARC Tools">
+<meta property="og:title" content="Discord Formatter · ARC Tools">
+<meta property="og:description" content="Write Discord messages with formatting, colors, timestamps and mentions, then copy them into Discord.">
+<meta property="og:url" content="https://zephyrus44.github.io/tools/discord-formatter/">
+<meta property="og:image" content="https://zephyrus44.github.io/og/discord-formatter.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Discord Formatter: Write Discord messages with formatting, colors, timestamps and mentions, then copy them into Discord.">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /og -->
+<meta name="theme-color" content="#5865f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Formatter">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Discord Formatter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise writing tool — the toolbar does the work, nothing decorative.
+   IDEA: a word processor whose page is a live, editable Discord message.
+   PICTURE: the editable message card, with the raw Discord code beside it.
+   COLOUR and TYPE: neutral ink and paper, Discord blurple as the only accent; Inter + JetBrains Mono.
+   LAYOUT: top bar, scrolling toolbar, two synced panes on desktop, Live/Raw tabs on phones. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#0e1014);--panel:light-dark(#ffffff,#161920);--line:light-dark(#e2e5eb,#262a33);
+--ink:light-dark(#15171c,#e8eaf0);--mute:light-dark(#5b6271,#9aa1ae);--hover:light-dark(#eef0f4,#1f232c);
+--acc:#5865f2;--soft:light-dark(#eceeff,#1d2140);
+--dc-bg:light-dark(#ffffff,#313338);--dc-ink:light-dark(#2e3338,#dbdee1);--dc-mute:light-dark(#5c5e66,#949ba4);--dc-name:light-dark(#060607,#f2f3f5);
+--dc-code:light-dark(#f2f3f5,#2b2d31);--dc-codeb:light-dark(#e3e5e8,#1e1f22);--dc-quote:light-dark(#c4c9ce,#4e5058);--dc-link:light-dark(#006ce7,#00a8fc);
+--dc-men:light-dark(rgba(88,101,242,.15),rgba(88,101,242,.3));--dc-menink:light-dark(#505cdc,#c9cdfb);--dc-spoil:light-dark(#b5bac1,#1e1f22);--dc-spoilon:light-dark(rgba(6,6,7,.1),rgba(255,255,255,.1));
+--ansi-w:light-dark(#2e3338,#ffffff);--ansi-g:light-dark(#9a9ea6,#6d727a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+html{overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="live">
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,2vw,env(safe-area-inset-right,0px)) 10px max(14px,2vw,env(safe-area-inset-left,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:800;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;flex:none}
+.logo svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.btn{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+@media(max-width:640px){.btn{padding:0 10px;font-size:13px;gap:6px}.btn svg{width:16px;height:16px}.brand span{display:none}}
+@media(max-width:400px){.btn .lb{display:none}.btn.pri .lb{display:inline}}
+</style>
+<header class="top">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></div><span>Discord Formatter</span></div>
+  <button class="btn" id="bRef" title="Cheat sheet"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="lb">Help</span></button>
+  <button class="btn" id="bSample" title="Load a sample message"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-5 3.8L16.6 20 12 16.6 7.4 20 9 13.8 4 10l6.1-1.2z"/></svg><span class="lb">Sample</span></button>
+  <button class="btn" id="bClear" title="Clear everything"><svg viewBox="0 0 24 24"><path d="M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M9 6V4h6v2"/></svg><span class="lb">Clear</span></button>
+  <button class="btn pri" id="bCopy" title="Copy message (Ctrl+Enter)"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span class="lb">Copy</span></button>
+</header>
+
+<style>
+.tb{display:flex;gap:6px;align-items:center;padding:8px max(10px,2vw);background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;flex:none}
+.tb::-webkit-scrollbar{display:none}
+.grp{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--bg);flex:none}
+.t{width:40px;height:38px;border:0;border-radius:9px;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:700;font-size:15px;flex:none;color:var(--ink);line-height:1}
+.t:hover{background:var(--hover)}
+.t:active{transform:scale(.94)}
+.t svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.t.w{width:auto;padding:0 9px;font-size:13px}
+.t small{display:none}
+.sug{display:flex;gap:6px;align-items:center;flex:none;min-height:44px}
+.sug[hidden]{display:none}
+.tb.sugging .grp{display:none}
+.sug .k{font-size:12px;font-weight:700;color:var(--mute);padding:0 4px;white-space:nowrap}
+.sg{height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px;white-space:nowrap;flex:none;touch-action:manipulation}
+.sg:first-of-type{border-color:var(--acc)}
+.sg b{font-weight:600}
+.srvbar{display:flex;gap:8px;align-items:center}
+.srvbar select{flex:1}
+.addg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.3fr);gap:8px}
+@media(max-width:600px){.addg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addg select{grid-column:1/-1}}
+.cem img{width:1.375em;height:1.375em;object-fit:contain;vertical-align:-.3em}
+.emi{width:22px;height:22px;object-fit:contain;vertical-align:-5px}
+.em .emi{width:30px;height:30px}
+.em button.cx{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.svr{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin-bottom:6px}
+.svr.on{border-color:var(--acc);background:var(--soft)}
+.svr .nm{font-weight:700}.svr .ct{font-size:12.5px;color:var(--mute)}
+.svr .grow{flex:1;cursor:pointer;min-height:40px;display:flex;flex-direction:column;justify-content:center;background:none;border:0;text-align:left;padding:0}
+.svr .del{height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.svr .del.arm{background:#e5484d;border-color:#e5484d;color:#fff}
+.grp.kbd{display:none;background:var(--soft)}body.editing .grp.kbd{display:flex}
+@media(max-width:900px){body.editing .tabs,body.editing .ph{display:none}}
+@media(max-width:900px){
+ .tb{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent);padding-right:36px}
+ .t,.t.w{width:54px;height:54px;padding:0}
+ .t small{display:block;font:600 10.5px/1 Inter,sans-serif;color:var(--mute);white-space:nowrap}
+ .t .gl{font-size:15px;line-height:19px;height:19px}
+}
+.tabs{display:none;gap:4px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tabs button{flex:1;height:38px;border-radius:10px;border:0;background:transparent;font-weight:600;cursor:pointer;color:var(--mute)}
+.tabs button[aria-pressed=true]{background:var(--soft);color:var(--acc)}
+</style>
+<nav class="tb" id="tb" aria-label="Formatting tools">
+  <div class="sug" id="sug" hidden></div>
+  <div class="grp kbd"><button class="t" data-a="done" data-c="Done" title="Hide keyboard" style="color:var(--acc)"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="12" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M7 12h10M9 20l3 2 3-2"/></svg></button></div>
+  <div class="grp">
+    <button class="t" data-a="b" data-c="Bold" title="Bold (Ctrl+B)"><span class="gl">B</span></button>
+    <button class="t" data-a="i" data-c="Italic" title="Italic (Ctrl+I)"><span class="gl" style="font-style:italic;font-family:Georgia,serif;font-weight:600">I</span></button>
+    <button class="t" data-a="u" data-c="Underline" title="Underline (Ctrl+U)"><span class="gl" style="text-decoration:underline">U</span></button>
+    <button class="t" data-a="s" data-c="Strike" title="Strikethrough (Ctrl+Shift+X)"><span class="gl" style="text-decoration:line-through">S</span></button>
+    <button class="t" data-a="sp" data-c="Spoiler" title="Spoiler"><svg viewBox="0 0 24 24"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2"/><path d="M1 1l22 22"/></svg></button>
+    <button class="t" data-a="ic" data-c="Code" title="Inline code (Ctrl+E)"><svg viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></button>
+  </div>
+  <div class="grp">
+    <button class="t w" data-a="h1" data-c="Big title" title="Big header"><span class="gl">H1</span></button>
+    <button class="t w" data-a="h2" data-c="Title" title="Medium header"><span class="gl">H2</span></button>
+    <button class="t w" data-a="h3" data-c="Small title" title="Small header"><span class="gl">H3</span></button>
+    <button class="t w" data-a="sub" data-c="Subtext" title="Subtext (small gray)"><span class="gl" style="font-weight:600;color:var(--mute)">-#</span></button>
+  </div>
+  <div class="grp">
+    <button class="t" data-a="ul" data-c="Bullets" title="Bullet list"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+    <button class="t" data-a="ol" data-c="Numbers" title="Numbered list"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M4 4.5l1.5-1V9M3.5 15.5a1.5 1.5 0 1 1 2.6 1L3.5 20H6.5"/></svg></button>
+    <button class="t" data-a="nest" data-c="Indent" title="Nest / un-nest list items"><svg viewBox="0 0 24 24"><path d="M3 6h18M11 12h10M11 18h10M3 10l4 3-4 3"/></svg></button>
+    <button class="t" data-a="q" data-c="Quote" title="Quote line"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 8h11M9 12h11M9 16h7"/></svg></button>
+    <button class="t w" data-a="mq" data-c="Quote all" title="Quote everything after (>>>)"><span class="gl">&gt;&gt;&gt;</span></button>
+  </div>
+  <div class="grp">
+    <button class="t" data-a="cb" data-c="Code box" title="Code block"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 10l-2 2 2 2M14 10l2 2-2 2"/></svg></button>
+    <button class="t" data-a="color" data-c="Color" title="Colored text"><svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3c.6.8.2 3.2-2.5 3.2z"/><circle cx="7.5" cy="11" r="1.3"/><circle cx="11" cy="7" r="1.3"/><circle cx="16" cy="8.5" r="1.3"/></svg></button>
+    <button class="t" data-a="zebra" data-c="Stripes" title="Alternate line colors"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1" fill="currentColor" opacity=".35"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg></button>
+    <button class="t" data-a="hr" data-c="Divider" title="Divider line"><svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M8 7h8M8 17h8" opacity=".4"/></svg></button>
+  </div>
+  <div class="grp">
+    <button class="t" data-a="link" data-c="Link" title="Link (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+    <button class="t" data-a="time" data-c="Time" title="Timestamp / countdown"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></button>
+    <button class="t" data-a="mention" data-c="Mention" title="Mentions, channels & servers"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9"/></svg></button>
+    <button class="t" data-a="emoji" data-c="Emoji" title="Emoji"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg></button>
+  </div>
+  <div class="grp">
+    <button class="t w" data-a="esc" data-c="Plain" title="Escape: show symbols as plain text"><span class="gl" style="font-family:'JetBrains Mono',monospace">\*</span></button>
+    <button class="t" data-a="clr" data-c="Unformat" title="Remove formatting"><svg viewBox="0 0 24 24"><path d="M20 20H7l-4-4L13 6l7 7-3.5 3.5M6 11l7 7"/></svg></button>
+    <button class="t" data-a="undo" data-c="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg></button>
+    <button class="t" data-a="redo" data-c="Redo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg></button>
+  </div>
+</nav>
+<div id="tbSpace" hidden></div>
+<nav class="tabs" id="tabs"><button data-v="live" aria-pressed="true">Live editor</button><button data-v="raw" aria-pressed="false">Raw text</button></nav>
+
+<style>
+.panes{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0}
+.pane+.pane{border-left:1px solid var(--line)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px 6px;font-size:13px;font-weight:600;color:var(--mute)}
+.ph b{color:var(--ink)}
+.count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.count.warn{color:#d97706}.count.over{color:#e5484d}
+.note{font-weight:500;font-size:12px;color:var(--mute);background:var(--soft);padding:3px 9px;border-radius:999px;white-space:nowrap}
+#ed{flex:1;width:100%;resize:none;overscroll-behavior:contain;border:0;outline:0;background:transparent;color:var(--ink);padding:8px 20px 40px;font:15px/1.65 'JetBrains Mono',ui-monospace,monospace;tab-size:2}
+@media(max-width:600px){#ed{font-size:16px}}
+.scroll{flex:1;overflow:auto;padding:8px 20px calc(40px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.msg{background:var(--dc-bg);border:1px solid var(--line);border-radius:14px;padding:16px 16px 18px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 14px;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:text}
+.msg:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--soft)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-weight:700}
+.who{font-weight:600;color:var(--dc-name);font-size:16px}
+.when{font-size:12px;color:var(--dc-mute);margin-left:6px;font-weight:400}
+#live{outline:0;min-height:3em;caret-color:var(--acc)}
+.msg{min-height:min(52dvh,480px);align-content:start}
+#live:empty::before{content:attr(data-ph);color:var(--dc-mute)}
+#emb:empty{display:none}
+.emb{margin-top:8px;max-width:432px;display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:start;background:var(--dc-code);border-left:4px solid var(--dc-quote);border-radius:4px;padding:10px 12px 12px}
+.emb .pv{font-size:12px;color:var(--dc-mute);margin-bottom:4px}
+.emb .ti{font-weight:600;font-size:15px;color:var(--dc-link);overflow-wrap:anywhere;line-height:1.3}
+.emb .ds{font-size:13px;color:var(--dc-mute);margin-top:6px;line-height:1.35}
+.emb .im{width:64px;height:64px;border-radius:6px;border:1px dashed var(--dc-quote);display:grid;place-items:center;color:var(--dc-mute)}
+.emb .im svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.emb-more{font-size:12px;color:var(--dc-mute);margin-top:6px}
+
+@media(max-width:900px){
+ .tabs{display:flex}.panes{grid-template-columns:minmax(0,1fr)}.pane+.pane{border-left:0}
+ body[data-view=live] #pRaw,body[data-view=raw] #pLive{display:none}
+ .scroll{padding:8px 12px 40px}.msg{grid-template-columns:32px minmax(0,1fr);gap:0 10px;padding:14px 12px}.av{width:32px;height:32px;font-size:14px}
+}
+</style>
+<main class="panes">
+  <section class="pane" id="pLive">
+    <div class="ph"><span><b>Live editor</b> · type here, it looks like Discord</span><span class="note" id="sampleNote" hidden>Sample text</span></div>
+    <div class="scroll"><div class="msg" id="msg"><div class="av">Y</div><div><div class="who">You<span class="when" id="when"></span></div>
+      <div class="dc" id="live" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Message, formatted" data-ph="Start typing your message…"></div><div id="emb" aria-label="Link previews"></div></div></div></div>
+  </section>
+  <section class="pane" id="pRaw">
+    <div class="ph"><span><b>Raw text</b> · what Copy sends to Discord</span><span class="count" id="cnt" title="Discord limit: 2,000 characters (4,000 with Nitro)">0 / 2,000</span></div>
+    <textarea id="ed" spellcheck="false" placeholder="Discord markdown shows up here. You can edit it too." aria-label="Raw Discord text"></textarea>
+  </section>
+</main>
+
+<style>
+.dc{color:var(--dc-ink);font-size:16px;line-height:1.375;overflow-wrap:anywhere;margin-top:2px;white-space:pre-wrap}
+.dc .ln{min-height:1.375em}
+.dc h1,.dc h2,.dc h3{color:var(--dc-name);font-weight:700;line-height:1.3;margin:8px 0 4px}
+.dc h1{font-size:24px}.dc h2{font-size:20px}.dc h3{font-size:16px}
+.dc .sub{font-size:13px;color:var(--dc-mute)}
+.dc .li{display:flex;gap:8px}.dc .mk{flex:none;min-width:12px;color:var(--dc-ink);user-select:none}
+.dc .li>span:last-child{flex:1}
+.dc .bq{display:flex;margin:2px 0}.dc .bq::before{content:"";width:4px;border-radius:4px;background:var(--dc-quote);flex:none;margin-right:12px}
+.dc .bq>div{flex:1}
+.dc code{font:13.5px/1.4 'JetBrains Mono',monospace;background:var(--dc-code);padding:.1em .3em;border-radius:4px}
+.dc pre{background:var(--dc-code);border:1px solid var(--dc-codeb);border-radius:6px;padding:8px 10px;margin:6px 0;white-space:pre-wrap;font:13.5px/1.5 'JetBrains Mono',monospace;color:var(--dc-ink)}
+.dc a{color:var(--dc-link);text-decoration:none}.dc a:hover{text-decoration:underline}
+.mn{background:var(--dc-men);color:var(--dc-menink);border-radius:3px;padding:0 2px;font-weight:500}
+.ts{background:var(--dc-code);border-radius:4px;padding:0 3px}
+.ce{background:var(--dc-code);border-radius:4px;padding:0 4px;font-size:14px}
+.sp{background:var(--dc-spoil);color:transparent;border-radius:4px;cursor:pointer}
+.sp:not(.on) *{opacity:0}.sp.on{background:var(--dc-spoilon);color:inherit}
+#live .sp{background:var(--dc-spoilon);color:inherit;outline:1px dashed var(--dc-mute);outline-offset:1px;cursor:text}
+#live .sp *{opacity:1}
+.k-c{color:var(--dc-mute)}.k-s{color:light-dark(#1a7f37,#a8d18d)}.k-n{color:light-dark(#b45309,#f0a070)}.k-k{color:light-dark(#8250df,#c792ea)}
+.d-add{color:light-dark(#1a7f37,#43b581)}.d-del{color:light-dark(#cf222e,#f04747)}
+</style>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(8,10,16,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+.scrim.on{display:flex}
+.sheet{width:min(540px,100%);max-height:min(86dvh,760px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.35);padding:20px 20px 22px}
+.sh-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sh-top h2{margin:0;font-size:18px}
+.x{width:40px;height:40px;border-radius:10px;border:0;background:var(--hover);cursor:pointer;font-size:20px;line-height:1}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f>label,.lbl{font-size:13px;font-weight:600;color:var(--mute)}
+.in{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-height:38px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
+.chip:hover{border-color:var(--acc)}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;min-height:40px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.rows{display:grid;gap:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;text-align:left;width:100%}
+.row:hover{border-color:var(--acc)}
+.row .c{font:13px 'JetBrains Mono',monospace;color:var(--mute);white-space:nowrap}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{touch-action:manipulation;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.sw button.on{outline:3px solid var(--acc);outline-offset:2px}
+.sw button.none{background:repeating-linear-gradient(135deg,var(--bg) 0 6px,var(--hover) 6px 12px)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 12px;line-height:1.45}
+.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.prev{border:1px solid var(--line);border-radius:12px;background:var(--dc-bg);padding:8px 12px;margin-bottom:14px}
+.em{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin-bottom:16px}
+.em button{height:44px;border:0;border-radius:10px;background:transparent;font-size:24px;cursor:pointer}.em button:hover{background:var(--hover)}
+.ref h3{font-size:13px;color:var(--mute);margin:16px 0 8px;font-weight:700}
+.ref .row{align-items:flex-start;flex-direction:column;gap:4px}
+.ref .r1{display:flex;justify-content:space-between;width:100%;gap:10px;font-weight:600;font-size:14px}
+.ref .dc{font-size:15px}
+@media(max-width:600px){.scrim{align-items:flex-end;padding:0}.sheet{width:100%;border-radius:20px 20px 0 0;max-height:88dvh;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+body.kbfit.editing .tb{order:10;border-bottom:0;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+body.kbfit.editing .top{display:none}
+body.kbfit.editing .tb{padding-bottom:8px}
+body.editing:not(.kbfit) .tb{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+body.kbfit .panes{min-height:0}
+body.kbfit .msg{min-height:0}
+body.kbfit .toast{top:12px;bottom:auto}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;font-weight:600;font-size:14px;display:flex;gap:12px;align-items:center;transition:.2s;pointer-events:none;z-index:40;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:transparent;border:0;color:#8b95ff;font-weight:700;cursor:pointer;padding:6px 8px}
+</style>
+<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-top"><h2 id="shT"></h2><button class="x" id="shX" aria-label="Close">×</button></div><div id="shB"></div></div></div>
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button id="toastB" hidden></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const T=e=>(e.target&&e.target.nodeType===3?e.target.parentElement:e.target)||document.body;
+const ta=$('#ed'),live=$('#live'),cnt=$('#cnt'),scrim=$('#scrim'),shB=$('#shB');
+const ESC='\x1b',FENCE='```',S1='',S2='';
+const escH=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* ================= servers: channels, roles, members ================= */
+let SERVERS=[],activeSrv=null,MAP={ch:{},ro:{},me:{}};
+let EIMG={};try{EIMG=JSON.parse(localStorage.getItem('dfmt-emoji-img')||'{}')||{}}catch(_){EIMG={}}
+const imgOk=u=>typeof u==='string'&&/^data:image\/(png|webp|gif|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(u);
+function rebuildMaps(){MAP={ch:{},ro:{},me:{},em:{}};SERVERS.forEach(sv=>{sv.em=sv.em||[];sv.ch.forEach(c=>MAP.ch[c[0]]=c);sv.ro.forEach(r=>MAP.ro[r[0]]=r);sv.me.forEach(m=>MAP.me[m[0]]=m);sv.em.forEach(e=>MAP.em[e[0]]=e)})}
+const emTok=e=>'<'+(e[2]?'a':'')+':'+e[1]+':'+e[0]+'>';
+const emHTML=e=>imgOk(EIMG[e[0]])?'<img class="emi" src="'+EIMG[e[0]]+'" alt=":'+escH(e[1])+':">':'<span class="ce">:'+escH(e[1])+':</span>';
+const curSrv=()=>SERVERS.find(x=>x.id===activeSrv)||SERVERS[0]||null;
+const hex=n=>'#'+(Number(n)||0).toString(16).padStart(6,'0');
+const rgba=(n,a)=>{n=Number(n)||0;return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'};
+const chIcon=t=>({2:'🔊',13:'🎙️',15:'💬',16:'🖼️',5:'📢'})[t]||'#';
+try{SERVERS=JSON.parse(localStorage.getItem('dfmt-servers')||'[]');activeSrv=localStorage.getItem('dfmt-active')}catch(_){SERVERS=[]}
+if(!Array.isArray(SERVERS))SERVERS=[];
+rebuildMaps();
+document.querySelectorAll('.t[data-c]').forEach(b=>{b.insertAdjacentHTML('beforeend','<small>'+b.dataset.c+'</small>');b.setAttribute('aria-label',b.dataset.c)});
+
+/* ================= Discord renderer (also used as the live editor's DOM) ================= */
+const EM={smile:'😄',grin:'😁',joy:'😂',rofl:'🤣',slight_smile:'🙂',wink:'😉',sunglasses:'😎',thinking:'🤔',sob:'😭',eyes:'👀',skull:'💀',heart:'❤️',fire:'🔥',thumbsup:'👍','+1':'👍',thumbsdown:'👎',clap:'👏',pray:'🙏',muscle:'💪',wave:'👋',point_right:'👉',tada:'🎉',sparkles:'✨',star:'⭐',crown:'👑',trophy:'🏆',crossed_swords:'⚔️',shield:'🛡️',gem:'💎',moneybag:'💰',rocket:'🚀','100':'💯',white_check_mark:'✅',x:'❌',warning:'⚠️',hourglass:'⏳',calendar:'📅',pushpin:'📌',bell:'🔔',mega:'📣',bug:'🐛',dragon:'🐉',zap:'⚡',boom:'💥',gift:'🎁',heart_eyes:'😍',rage:'😡',salute:'🫡'};
+const FG={30:'var(--ansi-g)',31:'#dc322f',32:'#859900',33:'#b58900',34:'#268bd2',35:'#d33682',36:'#2aa198',37:'var(--ansi-w)'};
+const BG={40:'#002b36',41:'#cb4b16',42:'#586e75',43:'#657b83',44:'#839496',45:'#6c71c4',46:'#93a1a1',47:'#fdf6e3'};
+function tsFmt(n,f){
+  const d=new Date(n*1000);if(isNaN(d))return 'Invalid Date';
+  const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),D=d.toLocaleDateString([],{month:'long',day:'numeric',year:'numeric'});
+  switch(f){case't':return t;case'T':return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+    case'd':return d.toLocaleDateString([],{month:'2-digit',day:'2-digit',year:'numeric'});case'D':return D;
+    case'F':return d.toLocaleDateString([],{weekday:'long'})+', '+D+' at '+t;case'R':return rel(d);default:return D+' at '+t}
+}
+function rel(d){const s=(d-Date.now())/1000,a=Math.abs(s),r=new Intl.RelativeTimeFormat([],{numeric:'auto'});
+  const u=a<60?['second',1]:a<3600?['minute',60]:a<86400?['hour',3600]:a<2592000?['day',86400]:a<31536000?['month',2592000]:['year',31536000];
+  return r.format(Math.round(s/u[1]),u[0])}
+const atom=(raw,cls,html,title)=>'<span class="'+cls+'" data-raw="'+escH(raw)+'" contenteditable="false"'+(title?' title="'+escH(title)+'"':'')+'>'+html+'</span>';
+function inline(s){
+  const ph=[];const put=h=>'\u0000'+(ph.push(h)-1)+'\u0000';
+  s=s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(m,a,c)=>put('<code>'+escH(c.replace(/^ (.+) $/,'$1'))+'</code>'));
+  s=s.replace(/\\([^A-Za-z0-9\s])/g,(m,c)=>put(atom(m,'',escH(c))));
+  s=s.replace(/\[([^\]\n]+)\]\(\s*(<?)(https?:\/\/[^\s)>]+)>?\s*\)/g,(m,t,np,u)=>put('<a href="'+escH(u)+'" data-href="'+escH(u)+'" data-np="'+(np?1:0)+'" target="_blank" rel="noopener" title="'+escH(u)+'">'+inline(t)+'</a>'));
+  s=s.replace(/<(https?:\/\/[^\s>]+)>/g,(m,u)=>put('<a href="'+escH(u)+'" data-href="'+escH(u)+'" data-np="1" data-bare="1" target="_blank" rel="noopener">'+escH(u)+'</a>'));
+  s=s.replace(/<t:(-?\d{1,13})(?::([tTdDfFR]))?>/g,(m,n,f)=>put(atom(m,'ts',escH(tsFmt(+n,f)),tsFmt(+n,'F'))));
+  s=s.replace(/<@!?(\d+)>/g,(m,id)=>{const u=MAP.me[id];return put(atom(m,'mn','@'+escH(u?u[1]:'user'),u?'':'User '+id))})
+   .replace(/<@&(\d+)>/g,(m,id)=>{const r=MAP.ro[id];if(r&&Number(r[2]))return put('<span class="mn" data-raw="'+escH(m)+'" contenteditable="false" style="color:'+hex(r[2])+';background:'+rgba(r[2],.15)+'">@'+escH(r[1])+'</span>');return put(atom(m,'mn','@'+escH(r?r[1]:'role'),r?'':'Role '+id))})
+   .replace(/<#(\d+)>/g,(m,id)=>{const c=MAP.ch[id];return put(atom(m,'mn',(c?chIcon(c[2]):'#')+' '+escH(c?c[1]:'channel'),c?'':'Channel '+id))})
+   .replace(/<\/([\w-]+(?: [\w-]+){0,2}):(\d+)>/g,(m,n)=>put(atom(m,'mn','/'+escH(n))))
+   .replace(/<id:(customize|browse|guide)>/g,(m,k)=>put(atom(m,'mn',{customize:'Channels &amp; Roles',browse:'Browse Channels',guide:'Server Guide'}[k])))
+   .replace(/<a?:(\w{2,32}):(\d+)>/g,(m,n,id)=>imgOk(EIMG[id])?put('<span class="cem" data-raw="'+escH(m)+'" contenteditable="false" title=":'+escH(n)+':"><img src="'+EIMG[id]+'" alt=":'+escH(n)+':"></span>'):put(atom(m,'ce',':'+escH(n)+':','Custom emoji')))
+   .replace(/https?:\/\/[^\s<]+[^\s<.,:;"')\]]/g,u=>put('<a href="'+escH(u)+'" data-href="'+escH(u)+'" data-np="0" data-bare="1" target="_blank" rel="noopener">'+escH(u)+'</a>'))
+   .replace(/@(everyone|here)\b/g,m=>put(atom(m,'mn',m)));
+  s=escH(s)
+   .replace(/\*\*\*(?=\S)([\s\S]+?)\*\*\*/g,'<strong><em>$1</em></strong>')
+   .replace(/\*\*(?=\S)([\s\S]+?)\*\*/g,'<strong>$1</strong>')
+   .replace(/__(?=\S)([\s\S]+?)__/g,'<u>$1</u>')
+   .replace(/\*(?=\S)([^*]+?)\*/g,'<em>$1</em>')
+   .replace(/(^|[^\w])_(?=\S)([^_]+?)_(?!\w)/g,'$1<em>$2</em>')
+   .replace(/~~(?=\S)([\s\S]+?)~~/g,'<s>$1</s>')
+   .replace(/\|\|([\s\S]+?)\|\|/g,'<span class="sp">$1</span>')
+   .replace(/:([a-z0-9_+-]+):/g,(m,n)=>EM[n]||m);
+  for(let g=0;g<8&&s.includes('\u0000');g++)s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>ph[i]);
+  return s;
+}
+function lineHTML(L){
+  let m;
+  if(m=L.match(/^(#{1,3}) (.*\S.*)$/))return '<h'+m[1].length+'>'+inline(m[2])+'</h'+m[1].length+'>';
+  if(m=L.match(/^-# (.*\S.*)$/))return '<div class="sub">'+inline(m[1])+'</div>';
+  if(m=L.match(/^(\s*)([-*]|\d{1,9}\.) (.*)$/)){const lv=Math.min(3,Math.floor(m[1].length/2)),num=/\d/.test(m[2]);
+    return '<div class="li" data-li="'+(num?parseInt(m[2]):'-')+'" data-ind="'+lv+'" style="padding-left:'+(lv*22+4)+'px"><span class="mk" contenteditable="false">'+(num?m[2]:['•','◦','▪','▪'][lv])+'</span><span>'+(inline(m[3])||'<br>')+'</span></div>'}
+  return '<div class="ln">'+(inline(L)||'<br>')+'</div>';
+}
+const KW='const|let|var|function|return|if|elif|else|for|while|def|class|import|from|in|not|and|or|true|false|null|None|True|False|public|private|static|void|int|float|string|bool|new|local|end|then|async|await|print|SELECT|FROM|WHERE';
+function hl(body,lang){
+  const hash=['py','python','yaml','yml','sh','bash','rb','ruby','r','ini','toml','ps1','powershell','coffee','nim'].includes(lang);
+  const slash=['js','javascript','ts','typescript','cs','csharp','cpp','c','java','go','rs','rust','kotlin','swift','php','scss','glsl','hlsl','json5'].includes(lang);
+  const dash=['lua','sql','haskell','hs'].includes(lang);
+  if(!hash&&!slash&&!dash&&!['css','json','xml','html'].includes(lang))return escH(body);
+  const c=[];if(hash)c.push('#[^\\n]*');if(slash)c.push('\\/\\/[^\\n]*');if(dash)c.push('--[^\\n]*');
+  const re=new RegExp('('+(c.join('|')||'(?!)')+')|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\')|(\\b\\d+(?:\\.\\d+)?\\b)|\\b('+KW+')\\b','g');
+  let o='',last=0,m;
+  while((m=re.exec(body))){o+=escH(body.slice(last,m.index));const cls=m[1]?'k-c':m[2]?'k-s':m[3]?'k-n':'k-k';o+='<span class="'+cls+'">'+escH(m[0])+'</span>';last=re.lastIndex;if(!m[0])re.lastIndex++}
+  return o+escH(body.slice(last));
+}
+function ansiHTML(body){
+  const parts=body.split(/\x1b\[([\d;]*)m/);let st={},o='';
+  parts.forEach((p,i)=>{
+    if(i%2){(p||'0').split(';').map(Number).forEach(c=>{if(c===0)st={};else if(c===1)st.b=1;else if(c===4)st.u=1;else if(FG[c])st.fg=c;else if(BG[c])st.bg=c});return}
+    if(!p)return;
+    const css=(st.fg?'color:'+FG[st.fg]+';':'')+(st.bg?'background:'+BG[st.bg]+';':'')+(st.b?'font-weight:700;':'')+(st.u?'text-decoration:underline;':'');
+    const code=[st.b?1:0];if(st.u)code.push(4);if(st.fg)code.push(st.fg);if(st.bg)code.push(st.bg);
+    o+=css?'<span data-c="'+code.join(';')+'" style="'+css+'">'+escH(p)+'</span>':escH(p);
+  });return o;
+}
+function codeHTML(raw){
+  let lang='',body=raw;const m=raw.match(/^([A-Za-z0-9_+#.-]+)\n/);
+  if(m){lang=m[1].toLowerCase();body=raw.slice(m[0].length)}else if(raw[0]==='\n')body=raw.slice(1);
+  body=body.replace(/\n$/,'');
+  let h;
+  if(lang==='ansi')h=ansiHTML(body);
+  else if(lang==='diff')h=body.split('\n').map(l=>{const e=escH(l);return l[0]==='+'?'<span class="d-add">'+e+'</span>':l[0]==='-'?'<span class="d-del">'+e+'</span>':e}).join('\n');
+  else h=hl(body,lang);
+  return '<pre data-lang="'+escH(m?m[1]:'')+'">'+(h||'<br>')+'</pre>';
+}
+function render(v,isLive){
+  if(!v.trim()&&!v.includes(S1))return isLive?'':'<div class="ln" style="color:var(--dc-mute)">Preview</div>';
+  const parts=[],re=/```([\s\S]*?)```/g;let last=0,m;
+  while((m=re.exec(v))){if(m.index>last)parts.push({t:v.slice(last,m.index)});parts.push({c:m[1]});last=re.lastIndex}
+  if(last<v.length)parts.push({t:v.slice(last)});
+  const blocks=[];let multi=false;
+  parts.forEach((p,i)=>{
+    if(p.c!=null){blocks.push({q:multi,h:codeHTML(p.c)});return}
+    let t=p.t;if(i>0&&parts[i-1].c!=null)t=t.replace(/^\n/,'');if(parts[i+1]&&parts[i+1].c!=null)t=t.replace(/\n$/,'');
+    if(t==='')return;
+    t.split('\n').forEach(L=>{let q=multi,start=false;
+      if(!multi&&L.startsWith('>>> ')){multi=q=start=true;L=L.slice(4)}else if(!multi&&(L.startsWith('> ')||L==='>')){q=true;L=L.slice(2)}
+      blocks.push({q,start,h:lineHTML(L)})});
+  });
+  let o='',inQ=false;
+  blocks.forEach(b=>{if(b.q&&(!inQ||b.start)){if(inQ)o+='</div></div>';o+='<div class="bq" data-m="'+(b.start?1:0)+'"><div>';inQ=true}if(!b.q&&inQ){o+='</div></div>';inQ=false}o+=b.h});
+  return o+(inQ?'</div></div>':'');
+}
+
+/* ================= Live editor DOM -> Discord markdown ================= */
+const INL=new Set(['B','STRONG','I','EM','U','S','STRIKE','DEL','SPAN','A','CODE','FONT','SUB','SUP','SMALL','MARK','EIMG']);
+const isInl=n=>n.nodeType===3||(n.nodeType===1&&INL.has(n.tagName));
+const nb=s=>s.replace(/ /g,' ');
+function wrapM(m,inner){const c=inner.trim();if(!c)return inner;const a=inner.match(/^\s*/)[0],z=inner.match(/\s*$/)[0];return a+m+c+m+z}
+function kids(n,skipMk){let s='';n.childNodes.forEach(c=>{if(skipMk&&c.classList&&c.classList.contains('mk'))return;s+=inl(c)});return s}
+function inl(n){
+  if(n.nodeType===3)return nb(n.data);
+  if(n.nodeType!==1)return '';
+  if(n.dataset.raw!=null)return n.dataset.raw;
+  const t=n.tagName;
+  if(t==='BR')return '\n';
+  if(t==='B'||t==='STRONG')return wrapM('**',kids(n));
+  if(t==='I'||t==='EM')return wrapM('*',kids(n));
+  if(t==='U')return wrapM('__',kids(n));
+  if(t==='S'||t==='STRIKE'||t==='DEL')return wrapM('~~',kids(n));
+  if(t==='CODE'){const c=nb(n.textContent);return c?(c.includes('`')?'``'+c+'``':'`'+c+'`'):''}
+  if(t==='A'){const h=n.dataset.href||n.getAttribute('href')||'',np=n.dataset.np==='1',x=kids(n);
+    if(n.dataset.bare==='1'&&x===h)return np?'<'+h+'>':h;return '['+x+']('+(np?'<'+h+'>':h)+')'}
+  if(n.classList.contains('sp'))return '||'+kids(n)+'||';
+  if(!INL.has(t))return '\n'+kids(n);
+  return kids(n);
+}
+const lineOf=n=>kids(n,true).replace(/\n$/,'');
+function preText(n){
+  let s='';const walk=e=>e.childNodes.forEach(c=>{
+    if(c.nodeType===3){s+=nb(c.data);return}if(c.nodeType!==1)return;
+    if(c.tagName==='BR'){s+='\n';return}
+    if(c.dataset&&c.dataset.c){s+=ESC+'['+c.dataset.c+'m';walk(c);s+=ESC+'[0m';return}
+    if(c.tagName==='DIV'||c.tagName==='P'){if(s&&!s.endsWith('\n'))s+='\n';walk(c);return}
+    walk(c)});
+  walk(n);return s.replace(/\n$/,'');
+}
+function blocksOf(el){
+  const out=[];let buf=null,num=0;const flush=()=>{if(buf!==null){out.push(...buf.split('\n'));buf=null}};
+  el.childNodes.forEach(n=>{
+    if(n.nodeType===3){if(n.data===''&&buf===null)return;buf=(buf??'')+nb(n.data);return}
+    if(n.nodeType!==1)return;
+    if(n.tagName==='BR'){if(buf===null)buf='';flush();return}
+    if(isInl(n)){buf=(buf??'')+inl(n);return}
+    flush();const t=n.tagName,cl=n.classList;
+    if(!cl.contains('li'))num=0;
+    if(/^H[1-6]$/.test(t))out.push('#'.repeat(Math.min(3,+t[1]))+' '+lineOf(n));
+    else if(cl.contains('sub'))out.push('-# '+lineOf(n));
+    else if(cl.contains('li')){const ind='  '.repeat(+n.dataset.ind||0),isNum=n.dataset.li!=='-';num=isNum?(num?num+1:(+n.dataset.li||1)):0;out.push(ind+(isNum?num+'. ':'- ')+lineOf(n))}
+    else if(cl.contains('bq')||t==='BLOCKQUOTE'){const L=blocksOf(cl.contains('bq')?(n.firstElementChild||n):n);
+      if(n.dataset.m==='1'){out.push('>>> '+(L[0]??''),...L.slice(1))}else L.forEach(l=>out.push('> '+l))}
+    else if(t==='PRE')out.push(FENCE+(n.dataset.lang||''),...preText(n).split('\n'),FENCE);
+    else if(t==='UL'||t==='OL'){let i=1;[...n.children].forEach(li=>out.push((t==='OL'?(i++)+'. ':'- ')+lineOf(li)))}
+    else if([...n.childNodes].some(c=>c.nodeType===1&&!INL.has(c.tagName)&&c.tagName!=='BR'))out.push(...blocksOf(n));
+    else out.push(...lineOf(n).split('\n'));
+  });
+  flush();return out;
+}
+const serialize=()=>blocksOf(live).join('\n');
+
+/* ================= state, sync, history ================= */
+let mode='live',sel={s:0,e:0},lastRange=null,composing=false;
+const H=[];let hi=-1,lastPush=0;
+function pushHist(v,merge){if(hi>=0&&H[hi].v===v)return;const now=Date.now();if(merge&&hi>0&&now-lastPush<800){H[hi]={v,s:sel.s,e:sel.e}}else{H.splice(hi+1);H.push({v,s:sel.s,e:sel.e});hi=H.length-1}lastPush=now}
+
+function embedLinks(md){
+  let t=md.replace(/```[\s\S]*?```/g,' ').replace(/`[^`\n]*`/g,' ').replace(/\\\S/g,' ').replace(/<https?:\/\/[^\s>]+>/g,' ');
+  const out=[];
+  t=t.replace(/\[[^\]\n]+\]\(\s*(<?)(https?:\/\/[^\s)>]+)>?\s*\)/g,(m,np,u,i)=>{if(!np)out.push([i,u]);return ' '.repeat(m.length)});
+  for(const m of t.matchAll(/https?:\/\/[^\s<]+[^\s<.,:;"')\]]/g))out.push([m.index,m[0]]);
+  return [...new Set(out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))];
+}
+const PICSVG='<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>';
+function drawEmbeds(md){
+  const L=embedLinks(md),box=$('#emb');
+  box.innerHTML=L.slice(0,5).map(u=>{let host=u,path='';try{const x=new URL(u);host=x.hostname.replace(/^www\./,'');path=(x.pathname+x.search).replace(/\/$/,'')}catch(_){}
+    return '<div class="emb"><div><div class="pv">'+escH(host)+'</div><div class="ti">'+escH(host+(path.length>1?path:''))+'</div><div class="ds">Link preview. Discord fills in the page title, description and image from the website.</div></div><div class="im" title="Image from the site, if it has one">'+PICSVG+'</div></div>'}).join('')+
+    (L.length>5?'<div class="emb-more">Discord shows up to 5 link previews per message. '+(L.length-5)+' more will not get one.</div>':'');
+}
+let saveT;
+function meta(){
+  const v=ta.value,n=v.length;cnt.textContent=n.toLocaleString()+' / 2,000';cnt.className='count'+(n>2000?' over':n>1800?' warn':'');drawEmbeds(v);
+  if(booted)userEdited=true;
+  clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('dfmt-draft',v);localStorage.setItem('dfmt-draft-at',String(Date.now()))}catch(_){}},300);
+  scheduleCloud();
+}
+function skipPrefix(md,p){const ls=md.lastIndexOf('\n',p-1)+1;if(p!==ls)return p;const m=md.slice(ls).match(/^(>>> |> )?(#{1,3} |-# |\s*[-*] |\s*\d+\. )?/);return ls+(m?m[0].length:0)}
+function renderLive(md,s,e,focus){
+  if(s==null){live.innerHTML=render(md,true);return}
+  s=skipPrefix(md,s);if(e<s)e=s;
+  const m2=s===e?md.slice(0,s)+S1+md.slice(s):md.slice(0,s)+S1+md.slice(s,e)+S2+md.slice(e);
+  live.innerHTML=render(m2,true);
+  let a=null,b=null;const w=document.createTreeWalker(live,NodeFilter.SHOW_TEXT);
+  while(w.nextNode()){const n=w.currentNode,i=n.data.indexOf(S1),j=n.data.indexOf(S2);if(i>=0)a={n,i};if(j>=0)b={n,i:j}}
+  if(focus)live.focus({preventScroll:true});
+  const r=document.createRange();
+  if(!a){r.selectNodeContents(live);r.collapse(false)}else{
+    if(b)b.n.data=b.n.data.replace(S2,'');a.n.data=a.n.data.replace(S1,'');if(b&&b.n===a.n)b.i--;
+    if(a.n.data===''&&a.n.parentNode.textContent===''){a.n.parentNode.appendChild(document.createElement('br'))}
+    r.setStart(a.n,a.i);b?r.setEnd(b.n,b.i):r.collapse(true);
+  }
+  if(focus){const g=getSelection();g.removeAllRanges();g.addRange(r);lastRange=r.cloneRange();
+    requestAnimationFrame(keepCaret)}
+}
+function captureLive(){
+  const g=getSelection();let r=(g.rangeCount&&live.contains(g.anchorNode))?g.getRangeAt(0):lastRange;
+  if(!r||!live.contains(r.startContainer)){const md=serialize();ta.value=md;sel={s:md.length,e:md.length};return}
+  const n1=document.createTextNode(S1),n2=document.createTextNode(S2),col=r.collapsed;
+  if(!col){const re=r.cloneRange();re.collapse(false);re.insertNode(n2)}
+  const rs=r.cloneRange();rs.collapse(true);rs.insertNode(n1);
+  let md=serialize();n1.remove();n2.remove();live.normalize();
+  let s=md.indexOf(S1);md=md.replace(S1,'');let e=col?s:md.indexOf(S2);md=md.replace(S2,'');
+  if(s<0)s=e=md.length;if(e<0)e=s;
+  ta.value=md;sel={s:Math.min(s,e),e:Math.max(s,e)};
+}
+function syncFromLive(){ta.value=serialize();meta();pushHist(ta.value,true);$('#sampleNote').hidden=true}
+let reT;
+function relive(){
+  if(mode!=='live'||composing||document.activeElement!==live)return;
+  const tmp=document.createElement('div');tmp.innerHTML=render(serialize(),true);
+  if(nb(tmp.textContent)===nb(live.textContent))return;
+  captureLive();renderLive(ta.value,sel.s,sel.e,true);
+}
+live.addEventListener('focus',()=>{mode='live'});
+ta.addEventListener('focus',()=>{mode='md'});
+document.addEventListener('selectionchange',()=>{const g=getSelection();if(g.rangeCount&&live.contains(g.anchorNode))lastRange=g.getRangeAt(0).cloneRange()});
+live.addEventListener('compositionstart',()=>composing=true);
+live.addEventListener('compositionend',()=>{composing=false;syncFromLive()});
+live.addEventListener('input',()=>{if(composing)return;syncFromLive();clearTimeout(reT);reT=setTimeout(relive,900)});
+live.addEventListener('paste',e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t)});
+live.addEventListener('drop',e=>e.preventDefault());
+const inFence=p=>([...ta.value.slice(0,p).matchAll(/```/g)].length%2===1);
+live.addEventListener('beforeinput',e=>{
+  const t=e.inputType;
+  if(t==='insertParagraph'||t==='insertLineBreak'){
+    e.preventDefault();captureLive();const v=ta.value,{s,e:en}=sel;
+    if(inFence(s))return rep(s,en,'\n');
+    const ls=v.lastIndexOf('\n',s-1)+1;let le=v.indexOf('\n',en);if(le<0)le=v.length;
+    if(s===en){let j=s;while(j<le&&'*_~|`'.includes(v[j]))j++;if(j===le&&j>s){return rep(j,j,'\n')}}
+    const whole=v.slice(ls,le);
+    let m=whole.match(/^(\s*)([-*]|(\d+)\.) (.*)$/);
+    if(m&&s>=ls+m[0].length-m[4].length){
+      if(!m[4].trim())return rep(ls,le,'',ls);
+      return rep(s,en,'\n'+m[1]+(m[3]?(+m[3]+1)+'. ':m[2]+' '));
+    }
+    if(/^> /.test(whole)&&s>=ls+2){if(!whole.slice(2).trim())return rep(ls,le,'',ls);return rep(s,en,'\n> ')}
+    return rep(s,en,'\n');
+  }
+  if(t==='deleteContentBackward'){
+    const g=getSelection();if(!g.rangeCount||!g.isCollapsed)return;
+    captureLive();const v=ta.value,{s}=sel,ls=v.lastIndexOf('\n',s-1)+1;
+    const m=v.slice(ls).match(/^(>>> |> )?(#{1,3} |-# |\s*[-*] |\s*\d+\. )?/);const pl=m?m[0].length:0;
+    if(pl&&s===ls+pl){e.preventDefault();rep(ls,ls+pl,'',ls)}
+  }
+});
+live.addEventListener('blur',()=>{clearTimeout(reT)});
+$('#msg').addEventListener('mousedown',e=>{if(!live.contains(e.target)&&e.target!==live){e.preventDefault();live.focus();const r=document.createRange();r.selectNodeContents(live);r.collapse(false);const g=getSelection();g.removeAllRanges();g.addRange(r)}});
+
+/* ================= markdown editing core (works for both panes) ================= */
+const saveSel=()=>{if(mode==='md')sel={s:ta.selectionStart,e:ta.selectionEnd}};
+['select','keyup','mouseup','input','blur','touchend','focus'].forEach(ev=>ta.addEventListener(ev,saveSel));
+ta.addEventListener('input',()=>{$('#sampleNote').hidden=true;meta();renderLive(ta.value);pushHist(ta.value,true)});
+const cur=()=>(mode==='md'&&document.activeElement===ta)?{s:ta.selectionStart,e:ta.selectionEnd}:{...sel};
+function rep(s,e,text,ns,ne){
+  if(ns==null)ns=s+text.length;if(ne==null)ne=ns;
+  if(mode==='live'){
+    ta.value=ta.value.slice(0,s)+text+ta.value.slice(e);sel={s:ns,e:ne};
+    meta();pushHist(ta.value);renderLive(ta.value,ns,ne,true);return;
+  }
+  ta.focus();ta.setSelectionRange(s,e);
+  if(!(text===''&&s===e)){let ok=false;try{ok=text===''?document.execCommand('delete'):document.execCommand('insertText',false,text)}catch(_){ok=false}if(!ok)ta.setRangeText(text,s,e,'end')}
+  ta.setSelectionRange(ns,ne);sel={s:ns,e:ne};meta();renderLive(ta.value);pushHist(ta.value);
+}
+function wrap(m){
+  const v=ta.value;let {s,e}=cur();
+  while(e>s&&/\s/.test(v[e-1]))e--;while(s<e&&/\s/.test(v[s]))s++;
+  const k=m.length,c=m[0],t=v.slice(s,e),par=c==='*'||c==='_';
+  const has=(a,b)=>par?(k===1?(a%2===1&&b%2===1):(a>=2&&b>=2)):(a>=k&&b>=k);
+  let nb2=0;while(s-nb2-1>=0&&v[s-nb2-1]===c)nb2++;
+  let na=0;while(e+na<v.length&&v[e+na]===c)na++;
+  if(t&&has(nb2,na))return rep(s-k,e+k,t,s-k,e-k);
+  let ib=0;while(ib<t.length&&t[ib]===c)ib++;
+  let ia=0;while(ia<t.length-ib&&t[t.length-1-ia]===c)ia++;
+  if(t.length>2*k&&has(ib,ia))return rep(s,e,t.slice(k,t.length-k),s,e-2*k);
+  if(s===e){
+    if(v.startsWith(m,s)&&nb2%2===0)return rep(s,s,'',s+k);
+    if(mode==='live'){const ph={'**':'bold','*':'italic','__':'underlined','~~':'crossed out','||':'secret','`':'code','_':'italic'}[m]||'text';return rep(s,e,m+ph+m,s+k,s+k+ph.length)}
+    return rep(s,e,m+m,s+k,s+k);
+  }
+  rep(s,e,m+t+m,s+k,e+k);
+}
+function lineRange(){
+  const v=ta.value,{s,e}=cur();const ls=v.lastIndexOf('\n',s-1)+1;
+  let le=v.indexOf('\n',(e>s&&v[e-1]==='\n')?e-1:e);if(le<0)le=v.length;
+  return {ls,le,lines:v.slice(ls,le).split('\n')};
+}
+function setLines(fn){const {ls,le,lines}=lineRange(),{s,e}=cur(),old=le-ls;const out=fn(lines).join('\n');
+  if(mode==='live'&&s===e){const d=out.length-old;return rep(ls,le,out,Math.max(ls,Math.min(ls+out.length,e+d)))}
+  rep(ls,le,out,ls,ls+out.length)}
+const HRE=/^(#{1,3} |-# )/,LRE=/^(\s*)([-*]|\d+\.) /;
+const filled=L=>L.filter(l=>l.trim());
+function heading(p){setLines(L=>{const all=filled(L).length&&filled(L).every(l=>l.startsWith(p));return L.map(l=>{const b=l.replace(HRE,'');return all?b:((b.trim()||L.length===1)?p+b:b)})})}
+function list(num){setLines(L=>{
+  const test=num?/^\s*\d+\. /:/^\s*[-*] /;const all=filled(L).length&&filled(L).every(l=>test.test(l));let i=0;
+  return L.map(l=>{if(!l.trim()&&L.length>1)return l;const m=l.match(LRE);const ind=m?m[1]:l.match(/^\s*/)[0];const body=m?l.slice(m[0].length):l.trimStart();
+    return all?ind+body:ind+(num?(++i)+'. ':'- ')+body})})}
+function nest(){setLines(L=>{const all=filled(L).every(l=>l.startsWith('  '));return L.map(l=>!l.trim()?l:all?l.slice(2):'  '+l)})}
+function quote(){setLines(L=>{const all=filled(L).length&&filled(L).every(l=>l.startsWith('> '));return L.map(l=>{if(!l.trim()&&L.length>1)return l;return all?l.slice(2):(l.startsWith('>>> ')?l:'> '+l)})})}
+function mquote(){setLines(L=>{L=[...L];L[0]=L[0].startsWith('>>> ')?L[0].slice(4):'>>> '+L[0].replace(/^> /,'');return L})}
+function insertBlock(text,selFrom,selLen){
+  const v=ta.value,{s,e}=cur();
+  const pre=(s>0&&v[s-1]!=='\n')?'\n':'',post=(e<v.length&&v[e]!=='\n')?'\n':(mode==='live'&&e>=v.length?'\n':'');
+  const base=s+pre.length;
+  rep(s,e,pre+text+post,selFrom==null?base+text.length+post.length:base+selFrom,selFrom==null?null:base+selFrom+selLen);
+}
+function codeBlock(lang){const v=ta.value,{s,e}=cur(),t=v.slice(s,e)||(mode==='live'?'code':'');const open=FENCE+lang+'\n';insertBlock(open+t+'\n'+FENCE,open.length,t.length)}
+const insideAnsi=s=>{const f=[...ta.value.slice(0,s).matchAll(/```([^\n`]*)/g)];return f.length%2===1&&f[f.length-1][1].trim().toLowerCase()==='ansi'};
+const ansiWrap=(t,o)=>{const codes=[o.b?1:0];if(o.u)codes.push(4);if(o.fg)codes.push(o.fg);if(o.bg)codes.push(o.bg);const pre=ESC+'['+codes.join(';')+'m';return {pre,str:pre+t+ESC+'[0m'}};
+function applyColor(o){
+  const v=ta.value,{s,e}=cur();const t=v.slice(s,e)||'colored text';const {pre,str}=ansiWrap(t,o);
+  if(insideAnsi(s))return rep(s,e,str,s+pre.length,s+pre.length+t.length);
+  const open=FENCE+'ansi\n';insertBlock(open+str+'\n'+FENCE,open.length+pre.length,t.length);
+}
+function buildZebra(lines,o){
+  if(lines.length>1&&/^```/.test(lines[0])&&lines[lines.length-1].trim()===FENCE)lines=lines.slice(1,-1);
+  lines=lines.map(l=>l.replace(/\x1b\[[\d;]*m/g,''));
+  let i=o.swap?1:0;const pair=o.mode==='gw'?[37,30]:[o.a,o.b];
+  const out=lines.map(l=>{if(!l.trim())return l;const odd=(i++)%2===1;
+    if(o.mode==='gray')return odd?'# '+l:l;
+    if(o.mode==='gr')return (odd?'- ':'+ ')+l;
+    if(o.mode==='g')return odd?'  '+l:'+ '+l;
+    const c=odd?pair[1]:pair[0];return c?ESC+'[0;'+c+'m'+l+ESC+'[0m':l;});
+  return FENCE+{gw:'ansi',gray:'py',gr:'diff',g:'diff',ansi:'ansi'}[o.mode]+'\n'+out.join('\n')+'\n'+FENCE;
+}
+function applyZebra(o){
+  const v=ta.value,{s,e}=cur();let ls,le;
+  if(s===e){ls=0;le=v.length}else{const r=lineRange();ls=r.ls;le=r.le}
+  const block=buildZebra(v.slice(ls,le).split('\n'),o);rep(ls,le,block,ls+block.length);
+}
+function escapeSel(){const {s,e}=cur();if(s===e)return rep(s,e,'\\');const t=ta.value.slice(s,e).replace(/([\\*_~`|>#\[\]<])/g,'\\$1');rep(s,e,t,s,s+t.length)}
+function clearFmt(){
+  let {s,e}=cur();const v=ta.value;if(s===e){s=0;e=v.length}
+  const t=v.slice(s,e).replace(/\x1b\[[\d;]*m/g,'').replace(/^```[^\n]*\n?/gm,'').replace(/^(#{1,3} |-# |>>> |> )/gm,'')
+    .replace(/\*\*\*|\*\*|__|~~|\|\|/g,'').replace(/(^|[^\\*])\*(?=\S)([^*\n]+?)\*/g,'$1$2').replace(/`([^`\n]+)`/g,'$1');
+  rep(s,e,t,s,s+t.length);
+}
+function undoRedo(dir){
+  if(mode==='md'){ta.focus();try{document.execCommand(dir<0?'undo':'redo')}catch(_){}meta();renderLive(ta.value);return}
+  const n=hi+dir;if(n<0||n>=H.length)return;hi=n;const st=H[hi];ta.value=st.v;sel={s:st.v.length,e:st.v.length};meta();renderLive(st.v,st.v.length,st.v.length,true);
+}
+
+/* ================= sheets ================= */
+let toastT;
+function toast(msg,act){
+  $('#toastT').textContent=msg;const b=$('#toastB');b.hidden=!act;if(act){b.textContent=act.label;b.onclick=()=>{act.fn();$('#toast').classList.remove('on')}}
+  $('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),act?6000:2200);
+}
+function sheet(title,html,mount){
+  const ae=document.activeElement;if(ae&&ae!==document.body&&ae.blur)ae.blur();
+  $('#shT').textContent=title;shB.innerHTML=html;scrim.classList.add('on');
+  if(mount)mount(shB);const f=shB.querySelector('input:not([type=checkbox]),.chip,.row,button');if(f&&matchMedia('(min-width:601px)').matches)setTimeout(()=>f.focus(),30);
+}
+function closeSheet(){scrim.classList.remove('on')}
+$('#shX').onclick=closeSheet;scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&scrim.classList.contains('on'))closeSheet()});
+const selText=()=>{const {s,e}=cur();return ta.value.slice(s,e)};
+const pad=n=>String(n).padStart(2,'0');
+const dtVal=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+
+function linkSheet(){
+  const t=selText();
+  sheet('Insert link','<div class="f"><label for="lT">Text to show</label><input class="in" id="lT" value="'+escH(t)+'" placeholder="Click here"></div>'+
+   '<div class="f"><label for="lU">Link</label><input class="in" id="lU" type="url" inputmode="url" placeholder="https://"></div>'+
+   '<label class="chk"><input type="checkbox" id="lH"> Hide the link preview card</label>'+
+   '<p class="hint">With text, it becomes a clickable word. Without text, the plain link is inserted.</p>'+
+   '<div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="lGo">Insert link</button></div>',sh=>{
+     sh.querySelector('[data-x]').onclick=closeSheet;
+     const go=()=>{let u=sh.querySelector('#lU').value.trim();if(!u)return sh.querySelector('#lU').focus();if(!/^https?:\/\//i.test(u))u='https://'+u;
+       const txt=sh.querySelector('#lT').value.trim(),h=sh.querySelector('#lH').checked,url=h?'<'+u+'>':u;
+       const {s,e}=cur();closeSheet();rep(s,e,txt?'['+txt+']('+url+')':url)};
+     sh.querySelector('#lGo').onclick=go;sh.querySelectorAll('.in').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}}));
+     if(t)setTimeout(()=>sh.querySelector('#lU').focus(),30);
+   });
+}
+const TF=[['R','Countdown / relative'],['t','Short time'],['T','Long time'],['d','Short date'],['D','Long date'],['f','Date and time'],['F','Day, date and time']];
+function tzParts(ts,tz){const o={};new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(ts)).forEach(p=>o[p.type]=p.value);return o}
+function tzOffset(ts,tz){const p=tzParts(ts,tz);return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour%24,+p.minute,+p.second)-Math.floor(ts/1000)*1000}
+function wallToEpoch(v,tz){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v||'');if(!m)return NaN;
+  const g=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);if(tz==='local')return new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime();
+  let t=g-tzOffset(g,tz);t=g-tzOffset(t,tz);return t}
+function epochToWall(t,tz){if(tz==='local')return dtVal(new Date(t));const p=tzParts(t,tz);return p.year+'-'+p.month+'-'+p.day+'T'+(p.hour==='24'?'00':p.hour)+':'+p.minute}
+const localTZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'local'}catch(_){return 'local'}})();
+const tzShort=(tz,t)=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:tz==='local'?undefined:tz,timeZoneName:'short'}).formatToParts(new Date(t)).find(p=>p.type==='timeZoneName').value}catch(_){return tz}};
+function timeSheet(){
+  let tz='local',addUtc=false;try{tz=localStorage.getItem('dfmt-tz')||'local';addUtc=localStorage.getItem('dfmt-addutc')==='1'}catch(_){}
+  let zones=[];try{zones=Intl.supportedValuesOf('timeZone')}catch(_){zones=['America/New_York','America/Chicago','America/Denver','America/Los_Angeles','Europe/London','Europe/Berlin','Asia/Tokyo','Asia/Shanghai','Asia/Kolkata','Australia/Sydney']}
+  const start=new Date();start.setMinutes(0,0,0);start.setHours(start.getHours()+1);let t=start.getTime();
+  sheet('Timestamp','<div class="lbl" style="margin-bottom:8px">Time zone you are typing in</div>'+
+   '<div class="chips" id="tZ" style="margin-bottom:10px"><button class="chip" data-z="local">Mine ('+escH(tzShort('local',t))+')</button><button class="chip" data-z="UTC">UTC</button><button class="chip" data-z="other">Other…</button></div>'+
+   '<div class="f" id="tZOf" hidden><select class="in" id="tZO" aria-label="Time zone">'+zones.map(z=>'<option>'+escH(z)+'</option>').join('')+'</select></div>'+
+   '<div class="f"><label for="tD" id="tDl">Date and time</label><input class="in" id="tD" type="datetime-local"></div>'+
+   '<div class="chips" style="margin:-4px 0 12px"><button class="chip" data-q="now">Now</button><button class="chip" data-q="h">+1 hour</button><button class="chip" data-q="d">+1 day</button><button class="chip" data-q="w">+1 week</button></div>'+
+   '<div class="hint" id="tAlt" style="margin:-2px 0 10px"></div>'+
+   '<label class="chk"><input type="checkbox" id="tU"'+(addUtc?' checked':'')+'> Also write the UTC time after it, like (20:00 UTC)</label>'+
+   '<div class="lbl" style="margin:8px 0 6px">Pick a style. In Discord, everyone sees it in their own time zone.</div><div class="rows" id="tR"></div>',sh=>{
+     const inp=sh.querySelector('#tD'),R=sh.querySelector('#tR'),sel2=sh.querySelector('#tZO');
+     if(tz!=='local'&&tz!=='UTC'&&zones.includes(tz))sel2.value=tz;else if(tz!=='local'&&tz!=='UTC'){tz='local'}
+     if(!zones.includes(sel2.value)&&zones.includes(localTZ))sel2.value=localTZ;
+     const unix=()=>Math.floor(t/1000);
+     const utcTxt=()=>{const p=tzParts(t,'UTC');return '('+p.hour.replace('24','00')+':'+p.minute+' UTC)'};
+     const draw=()=>{
+       const isOther=tz!=='local'&&tz!=='UTC';
+       sh.querySelectorAll('#tZ .chip').forEach(c=>c.classList.toggle('on',c.dataset.z===(isOther?'other':tz)));sh.querySelector('#tZOf').hidden=!isOther;
+       sh.querySelector('#tDl').textContent='Date and time ('+(tz==='local'?'your time zone, '+tzShort('local',t):tz==='UTC'?'UTC':tz+', '+tzShort(tz,t))+')';
+       inp.value=epochToWall(t,tz);
+       const lp=new Date(t),up=tzParts(t,'UTC');
+       sh.querySelector('#tAlt').textContent=(tz==='UTC'?'Your time: '+lp.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'UTC: '+up.year+'-'+up.month+'-'+up.day+' '+up.hour.replace('24','00')+':'+up.minute);
+       const u=unix();R.innerHTML=TF.map(([f,n])=>'<button class="row" data-f="'+f+'"><span><b style="font-weight:600">'+escH(tsFmt(u,f))+'</b><br><span class="hint" style="margin:0">'+n+'</span></span><span class="c">:'+f+'</span></button>').join('');
+     };
+     const setTz=z=>{tz=z;try{localStorage.setItem('dfmt-tz',z)}catch(_){}draw()};
+     sh.querySelector('#tZ').onclick=e=>{const b=T(e).closest('[data-z]');if(!b)return;setTz(b.dataset.z==='other'?sel2.value:b.dataset.z)};
+     sel2.onchange=()=>setTz(sel2.value);
+     inp.addEventListener('input',()=>{const v=wallToEpoch(inp.value,tz);if(!isNaN(v)){t=v;const keep=inp.value;draw();inp.value=keep}});
+     sh.querySelector('#tU').onchange=e=>{addUtc=e.target.checked;try{localStorage.setItem('dfmt-addutc',addUtc?'1':'0')}catch(_){}};
+     sh.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;if(q==='now')t=Date.now();if(q==='h')t+=3600e3;if(q==='d')t+=86400e3;if(q==='w')t+=7*86400e3;draw()});
+     R.addEventListener('click',e=>{const b=T(e).closest('[data-f]');if(!b)return;const {s,e:en}=cur();closeSheet();rep(s,en,'<t:'+unix()+':'+b.dataset.f+'>'+(addUtc?' '+utcTxt():''))});
+     draw();
+   });
+}
+function mentionSheet(tab){
+  const sv=curSrv();let k=tab||(sv?'ch':'id');
+  const tabs=[['ch','Channels'],['ro','Roles'],['me','Members'],['id','By ID']];
+  const quick=[['@everyone','@everyone'],['@here','@here'],['Channels & Roles','<id:customize>'],['Browse Channels','<id:browse>'],['Server Guide','<id:guide>']];
+  sheet('Mentions','<div class="srvbar">'+(SERVERS.length?'<select class="in" id="mS" aria-label="Server">'+srvOptions(sv)+'</select>':'<div class="hint" style="margin:0;flex:1">Add your server to pick channels, roles and members by name.</div>')+
+   '<button class="btn" id="mM">'+(SERVERS.length?'Servers':'Add server')+'</button></div>'+
+   '<div class="chips" id="mK" style="margin:12px 0">'+tabs.map(t=>'<button class="chip" data-k="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="mBody"></div>'+
+   '<div class="lbl" style="margin:16px 0 8px">Quick inserts</div><div class="chips">'+quick.map(q=>'<button class="chip" data-ins="'+escH(q[1])+'">'+escH(q[0])+'</button>').join('')+
+   '</div><p class="hint" style="margin-top:10px">Server Guide only works in Community servers with the guide turned on.</p>',sh=>{
+     const body=sh.querySelector('#mBody');
+     const draw=()=>{
+       sh.querySelectorAll('#mK .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===k));
+       if(k==='id'){
+         body.innerHTML='<div class="chips" id="mT" style="margin-bottom:12px">'+[['user','User'],['role','Role'],['channel','Channel'],['cmd','Slash command']].map((x,i)=>'<button class="chip'+(i?'':' on')+'" data-t="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
+          '<div class="f" id="mNf" hidden><label for="mN">Command name</label><input class="in" id="mN" placeholder="ping"></div>'+
+          '<div class="f"><label for="mI">ID</label><input class="in" id="mI" inputmode="numeric" placeholder="123456789012345678"></div>'+
+          '<p class="hint">Turn on Developer Mode (User Settings → Advanced), then right-click or long-press → <b>Copy ID</b>.</p><div class="acts"><button class="btn pri" id="mGo">Insert mention</button></div>';
+         let t='user';
+         body.querySelector('#mT').onclick=e=>{const b=T(e).closest('[data-t]');if(!b)return;t=b.dataset.t;body.querySelectorAll('#mT .chip').forEach(c=>c.classList.toggle('on',c===b));body.querySelector('#mNf').hidden=t!=='cmd'};
+         body.querySelector('#mGo').onclick=()=>{const id=body.querySelector('#mI').value.replace(/\D/g,'');if(!id)return body.querySelector('#mI').focus();
+           const n=body.querySelector('#mN').value.trim().replace(/^\//,'')||'command';
+           const out={user:'<@'+id+'>',role:'<@&'+id+'>',channel:'<#'+id+'>',cmd:'</'+n+':'+id+'>'}[t];const {s,e}=cur();closeSheet();rep(s,e,out+' ')};
+         return;
+       }
+       const s2=curSrv();
+       if(!s2){body.innerHTML='<p class="hint">No servers yet. Tap <b>Add server</b> to import one, or use <b>By ID</b>.</p>';return}
+       const noun={ch:'channels',ro:'roles',me:'members'}[k];
+       if(!s2[k].length){body.innerHTML='<p class="hint">No '+noun+' saved for '+escH(s2.name)+'. Add them in <b>Servers</b>.</p>';return}
+       body.innerHTML='<input class="in" id="mQ" type="search" placeholder="Search '+noun+'" autocomplete="off"><div class="rows" id="mR" style="margin-top:8px;max-height:44dvh;overflow:auto"></div>';
+       const q=body.querySelector('#mQ'),R=body.querySelector('#mR');
+       const list=()=>{const r=itemsOf(s2,k,q.value),n=80;R.innerHTML=r.length?r.slice(0,n).map(x=>'<button class="row" data-tok="'+escH(tokOf(k,x))+'"><span>'+labelOf(k,x)+'</span><span class="c">'+(k==='ch'&&x[3]?escH(x[3]):'')+'</span></button>').join('')+(r.length>n?'<p class="hint">'+(r.length-n)+' more. Keep typing to narrow it down.</p>':''):'<p class="hint">Nothing matches.</p>'};
+       q.oninput=list;list();
+       R.onclick=e=>{const b=T(e).closest('[data-tok]');if(!b)return;const {s,e:en}=cur();closeSheet();rep(s,en,b.dataset.tok+' ')};
+     };
+     sh.querySelector('#mK').onclick=e=>{const b=T(e).closest('[data-k]');if(!b)return;k=b.dataset.k;draw()};
+     const ms=sh.querySelector('#mS');if(ms)ms.onchange=()=>{setActive(ms.value);draw()};
+     sh.querySelector('#mM').onclick=()=>serversSheet(()=>mentionSheet(k));
+     sh.querySelectorAll('[data-ins]').forEach(b=>b.onclick=()=>{const {s,e}=cur();closeSheet();rep(s,e,b.dataset.ins+' ')});
+     draw();
+   });
+}
+/* ---------- servers sheet: import, add by hand, switch, delete ---------- */
+function normalizeImport(raw){
+  let o;try{o=JSON.parse(raw)}catch(_){throw new Error('That text is not a valid export. Paste the whole file contents.')}
+  let list=Array.isArray(o)?o:Array.isArray(o.servers)?o.servers:Array.isArray(o.guilds)?o.guilds:[o];
+  const idOk=v=>/^\d{5,25}$/.test(String(v||''));
+  const out=list.map(g=>{
+    if(!g||typeof g!=='object')return null;
+    const id=idOk(g.id||g.guild_id)?String(g.id||g.guild_id):null;if(!id)return null;
+    const ch=(g.channels||g.ch||[]).map(c=>Array.isArray(c)?c:[c.id,c.name,c.type,c.parent||c.category||''])
+      .filter(c=>idOk(c[0])&&c[1]&&Number(c[2])!==4).map(c=>[String(c[0]),String(c[1]).slice(0,100),Number(c[2])||0,String(c[3]||'').slice(0,100)]);
+    const ro=(g.roles||g.ro||[]).map(r=>Array.isArray(r)?r:[r.id,r.name,typeof r.color==='string'?parseInt(r.color.replace('#',''),16):r.color])
+      .filter(r=>idOk(r[0])&&r[1]&&r[1]!=='@everyone'&&String(r[0])!==id).map(r=>[String(r[0]),String(r[1]).slice(0,100),Number(r[2])||0]);
+    const me=(g.members||g.me||[]).map(m=>Array.isArray(m)?m:[m.id||(m.user&&m.user.id),m.name||m.nick||m.display_name||m.global_name||m.username||(m.user&&(m.user.global_name||m.user.username))])
+      .filter(m=>idOk(m[0])&&m[1]).map(m=>[String(m[0]),String(m[1]).slice(0,100)]);
+    const em=(g.emojis||g.em||[]).map(e=>Array.isArray(e)?e:[e.id,e.name,e.animated?1:0,e.image||e.img]).filter(e=>idOk(e[0])&&/^\w{2,32}$/.test(String(e[1]||'')))
+      .map(e=>{if(imgOk(e[3]))EIMG[String(e[0])]=e[3];return [String(e[0]),String(e[1]),e[2]?1:0]});
+    return {id,name:String(g.name||'Server').slice(0,100),ch,ro,me,em,at:Date.now()};
+  }).filter(Boolean);
+  if(!out.length)throw new Error('No servers found in that text.');
+  return out;
+}
+function saveImgs(){const keep={};SERVERS.forEach(sv=>(sv.em||[]).forEach(e=>{if(EIMG[e[0]])keep[e[0]]=EIMG[e[0]]}));EIMG=keep;try{localStorage.setItem('dfmt-emoji-img',JSON.stringify(EIMG))}catch(_){}}
+function persistServers(changed,removed){
+  rebuildMaps();saveImgs();
+  try{localStorage.setItem('dfmt-servers',JSON.stringify(SERVERS));if(activeSrv)localStorage.setItem('dfmt-active',activeSrv)}catch(_){}
+  (changed||[]).forEach(sv=>cloudServer(sv));(removed||[]).forEach(id=>cloudServer(null,id));
+  if(document.activeElement!==live)renderLive(ta.value);
+}
+function setActive(id){activeSrv=id;try{localStorage.setItem('dfmt-active',id)}catch(_){}cloudPrefs()}
+function mergeServers(list){list.forEach(n=>{const i=SERVERS.findIndex(x=>x.id===n.id);if(i>=0)SERVERS[i]=n;else SERVERS.push(n)});if(!activeSrv||!SERVERS.some(x=>x.id===activeSrv))setActive(list[0].id);persistServers(list)}
+function serversSheet(back){
+  sheet('Servers','<div id="svL"></div>'+
+   '<div class="lbl" style="margin:20px 0 8px">Add to server</div>'+
+   '<div class="f"><select class="in" id="aS" aria-label="Server"></select></div><div class="f" id="aSNf" hidden><input class="in" id="aSN" placeholder="New server name"></div>'+
+   '<div class="lbl" style="margin:14px 0 6px">Bulk add from a Discord message</div>'+
+   '<p class="hint" style="margin-top:0">In Discord, send a message that mentions the channels, roles and people you want (#announcements @Moderators @Alex…), plus any server emojis. Long-press or right-click it, choose <b>Copy Text</b>, and paste it here.</p>'+
+   '<textarea class="in" id="bP" placeholder="Paste the copied message" style="height:76px;padding:10px 12px;font:13px/1.4 \'JetBrains Mono\',monospace;resize:vertical"></textarea>'+
+   '<div class="acts"><button class="btn" id="bFind">Find mentions</button></div><div id="bList"></div>'+
+   '<div class="lbl" style="margin:18px 0 8px">Add one by hand</div>'+
+   '<div class="addg"><select class="in" id="aK" aria-label="Type"><option value="ch">Channel</option><option value="ro">Role</option><option value="me">Member</option></select><input class="in" id="aN" placeholder="Name"><input class="in" id="aI" inputmode="numeric" placeholder="ID"></div>'+
+   '<p class="hint">Copy IDs with Developer Mode on (User Settings → Advanced), then right-click or long-press → Copy ID.</p>'+
+   '<div class="acts"><button class="btn" id="aGo">Add</button></div>'+
+   '<div class="lbl" style="margin:22px 0 6px">Import a file or backup</div>'+
+   '<p class="hint" style="margin-top:0">Restore a backup copied from here, or import a server file. Importing a server you already have updates it.</p>'+
+   '<details style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center">Export a whole server with a bot</summary>'+'<ol class="hint" style="padding-left:18px;margin:6px 0 0"><li>On a computer, put <code>export_discord_servers.py</code> anywhere (a Dropbox folder makes the file easy to reach from your phone).</li>'+'<li>Run <code>python export_discord_servers.py</code> and paste a bot token when asked. Nothing on the bot changes; the token is only sent to Discord.</li>'+'<li>It saves <code>discord_servers.json</code> with the channels, roles and members of every server that bot is in.</li>'+'<li>Tap <b>Choose file</b> below and pick it.</li></ol>'+'<p class="hint" style="margin:6px 0 0">Members only come through if the bot has Server Members Intent turned on in the Discord Developer Portal.</p></details>'+'<div style="display:flex;gap:8px;margin-bottom:10px"><label class="btn" for="svF" style="cursor:pointer">Choose file</label><input type="file" id="svF" style="position:absolute;opacity:0;width:1px;height:1px"></div>'+
+   '<textarea class="in" id="svP" placeholder="…or paste the exported text here" style="height:90px;padding:10px 12px;font:13px/1.4 \'JetBrains Mono\',monospace;resize:vertical"></textarea>'+
+   '<div class="acts"><button class="btn pri" id="svI">Import pasted text</button></div>'+
+   '<div class="acts" style="justify-content:space-between;margin-top:18px"><button class="btn" id="svBk">Copy backup</button><button class="btn pri" id="svDone">Done</button></div>',sh=>{
+     const L=sh.querySelector('#svL'),aS=sh.querySelector('#aS');
+     const drawL=()=>{
+       const sv=curSrv();
+       L.innerHTML=SERVERS.length?SERVERS.map(x=>'<div class="svr'+(sv&&x.id===sv.id?' on':'')+'"><button class="grow" data-use="'+escH(x.id)+'"><span class="nm">'+escH(x.name)+(sv&&x.id===sv.id?' · in use':'')+'</span><span class="ct">'+x.ch.length+' channels · '+x.ro.length+' roles · '+x.me.length+' members'+((x.em||[]).length?' · '+x.em.length+' emojis':'')+'</span></button><button class="del" data-del="'+escH(x.id)+'">Remove</button></div>').join(''):'<p class="hint" style="margin-top:0">No servers yet.</p>';
+       aS.innerHTML=srvOptions(curSrv())+'<option value="__new">+ New server</option>';sh.querySelector('#aSNf').hidden=aS.value!=='__new';
+     };
+     drawL();aS.onchange=()=>{sh.querySelector('#aSNf').hidden=aS.value!=='__new'};
+     L.onclick=e=>{const u=T(e).closest('[data-use]'),d=T(e).closest('[data-del]');
+       if(u){setActive(u.dataset.use);drawL();return}
+       if(d){if(!d.classList.contains('arm')){d.classList.add('arm');d.textContent='Tap to confirm';setTimeout(()=>{if(d.isConnected){d.classList.remove('arm');d.textContent='Remove'}},3000);return}
+         const id=d.dataset.del;SERVERS=SERVERS.filter(x=>x.id!==id);if(activeSrv===id)setActive(SERVERS[0]?SERVERS[0].id:'');persistServers([],[id]);drawL();toast('Server removed')}};
+     const doImport=txt=>{try{const list=normalizeImport(txt);mergeServers(list);drawL();sh.querySelector('#svP').value='';
+       toast('Imported '+list.length+' server'+(list.length>1?'s':'')+': '+list.map(x=>x.name).join(', ').slice(0,60))}catch(err){toast(err.message)}};
+     sh.querySelector('#svF').onchange=async e=>{const f=e.target.files[0];if(f)doImport(await f.text());e.target.value=''};
+     sh.querySelector('#svI').onclick=()=>{const t=sh.querySelector('#svP').value.trim();if(!t)return sh.querySelector('#svP').focus();doImport(t)};
+     sh.querySelector('#aGo').onclick=()=>{
+       const k=sh.querySelector('#aK').value,n=sh.querySelector('#aN').value.trim().replace(/^[#@]/,''),id=sh.querySelector('#aI').value.replace(/\D/g,'');
+       if(!n)return sh.querySelector('#aN').focus();if(id.length<5)return sh.querySelector('#aI').focus();
+       const sv=targetSrv();if(!sv)return;
+       const row=k==='ch'?[id,n,0,'']:k==='ro'?[id,n,0]:[id,n];
+       sv[k]=sv[k].filter(x=>x[0]!==id);sv[k].push(row);sv.at=Date.now();persistServers([sv]);
+       sh.querySelector('#aN').value='';sh.querySelector('#aI').value='';drawL();toast('Added '+(k==='ch'?'#':'@')+n);
+     };
+     const targetSrv=()=>{if(aS.value==='__new'){const nm=sh.querySelector('#aSN').value.trim();if(!nm){sh.querySelector('#aSN').focus();return null}
+         const sv={id:'local'+Date.now(),name:nm.slice(0,100),ch:[],ro:[],me:[],em:[],at:Date.now()};SERVERS.push(sv);setActive(sv.id);return sv}
+       return SERVERS.find(x=>x.id===aS.value)||null};
+     const bList=sh.querySelector('#bList');let found=[];
+     sh.querySelector('#bFind').onclick=()=>{
+       const t=sh.querySelector('#bP').value.replace(/\\</g,'<');const seen=new Set();found=[];
+       for(const m of t.matchAll(/<(@!?|@&|#)(\d{5,25})>/g)){const k=m[1]==='#'?'ch':m[1]==='@&'?'ro':'me',id=m[2];if(seen.has(k+id))continue;seen.add(k+id);
+         const known=(MAP[k][id]||[])[1]||'';found.push({k,id,known})}
+       const emo=[];const seenE=new Set();for(const m of t.matchAll(/<(a?):(\w{2,32}):(\d{5,25})>/g)){if(seenE.has(m[3]))continue;seenE.add(m[3]);emo.push([m[3],m[2],m[1]?1:0])}
+       if(emo.length){const sv=targetSrv();if(!sv)return;emo.forEach(e=>{sv.em=(sv.em||[]).filter(x=>x[0]!==e[0]);sv.em.push(e)});sv.at=Date.now();persistServers([sv]);drawL();
+         toast('Saved '+emo.length+' emoji'+(emo.length>1?'s':'')+' to '+sv.name)}
+       if(!found.length&&emo.length){bList.innerHTML='<p class="hint">Saved '+emo.length+' emoji'+(emo.length>1?'s':'')+'. Their names came with the message, so there is nothing to type. Pictures only come with the bot export.</p>';sh.querySelector('#bP').value='';return}
+       if(!found.length){bList.innerHTML='<p class="hint">No mentions found. Use <b>Copy Text</b> on the message (not a normal text selection) so the codes come along.</p>';return}
+       const lab={ch:'Channel',ro:'Role',me:'Member'},pre={ch:'#',ro:'@',me:'@'};
+       bList.innerHTML='<div class="rows" style="margin:8px 0">'+found.map((f,i)=>'<div class="svr" style="margin:0"><div style="flex:none;width:76px"><div class="nm" style="font-size:13px">'+lab[f.k]+'</div><div class="ct">…'+f.id.slice(-5)+'</div></div><input class="in" data-bi="'+i+'" placeholder="'+pre[f.k]+'name" value="'+escH(f.known)+'" style="flex:1"></div>').join('')+'</div>'+
+         '<div class="acts"><button class="btn pri" id="bSave">Save '+found.length+'</button></div>';
+       const first=bList.querySelector('input[value=""]')||bList.querySelector('input');if(first)first.focus();
+       bList.querySelectorAll('input').forEach(inp=>inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const nx=bList.querySelector('input[data-bi="'+(+inp.dataset.bi+1)+'"]');nx?nx.focus():bList.querySelector('#bSave').click()}}));
+       bList.querySelector('#bSave').onclick=()=>{
+         const sv=targetSrv();if(!sv)return;let n=0,skip=0;
+         found.forEach((f,i)=>{const nm=bList.querySelector('[data-bi="'+i+'"]').value.trim().replace(/^[#@]/,'');if(!nm){skip++;return}
+           const row=f.k==='ch'?[f.id,nm,0,'']:f.k==='ro'?[f.id,nm,0]:[f.id,nm];const old=sv[f.k].find(x=>x[0]===f.id);
+           if(old&&f.k==='ch'){row[2]=old[2];row[3]=old[3]}if(old&&f.k==='ro')row[2]=old[2];
+           sv[f.k]=sv[f.k].filter(x=>x[0]!==f.id);sv[f.k].push(row);n++});
+         if(!n){toast('Type at least one name first');return}
+         sv.at=Date.now();persistServers([sv]);drawL();bList.innerHTML='';sh.querySelector('#bP').value='';found=[];
+         toast('Saved '+n+' to '+sv.name+(skip?' · '+skip+' left without a name were skipped':''));
+       };
+     };
+     sh.querySelector('#svBk').onclick=async()=>{const txt=JSON.stringify({format:'discord-formatter-servers',version:1,servers:SERVERS.map(x=>({id:x.id,name:x.name,channels:x.ch,roles:x.ro,members:x.me,emojis:(x.em||[]).map(e=>[e[0],e[1],e[2],EIMG[e[0]]||''])}))});
+       try{await navigator.clipboard.writeText(txt);toast('Backup copied. Paste it into Import to restore.')}catch(_){sh.querySelector('#svP').value=txt;toast('Copy blocked. The backup is in the box above.')}};
+     sh.querySelector('#svDone').onclick=()=>{closeSheet();if(back)back()};
+   });
+}
+function emojiSheet(){
+  const list=['😄','😂','🤣','🙂','😉','😎','🤔','😭','👀','💀','❤️','🔥','👍','👎','👏','🙏','💪','👋','👉','🎉','✨','⭐','👑','🏆','⚔️','🛡️','💎','💰','🚀','💯','✅','❌','⚠️','⏳','📅','📌','🔔','📣','🐛','🐉','⚡','💥','🎁','🫡'];
+  const sv=curSrv(),sem=sv?(sv.em||[]):[];
+  sheet('Emoji',(sem.length?'<div class="lbl" style="margin-bottom:8px">'+escH(sv.name)+' emojis</div><input class="in" id="eQ" type="search" placeholder="Search server emojis" style="margin-bottom:8px"><div class="em" id="eS"></div><div class="lbl" style="margin-bottom:8px">Standard</div>':'')+'<div class="em">'+list.map(x=>'<button data-e="'+x+'" aria-label="'+x+'">'+x+'</button>').join('')+'</div>'+
+   '<div class="lbl" style="margin-bottom:8px">Custom server emoji</div>'+
+   '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px"><input class="in" id="eN" placeholder="name"><input class="in" id="eI" inputmode="numeric" placeholder="emoji ID"></div>'+
+   '<label class="chk"><input type="checkbox" id="eA"> Animated</label>'+
+   '<p class="hint">In Discord, send <code>\\:emojiname:</code> and it shows the full code with the ID.</p>'+
+   '<div class="acts"><button class="btn pri" id="eGo">Insert custom emoji</button></div>',sh=>{
+     sh.querySelectorAll('.em').forEach(g=>g.onclick=e=>{const b=T(e).closest('[data-e]');if(!b)return;const {s,e:en}=cur();closeSheet();rep(s,en,b.dataset.e)});
+     const eS=sh.querySelector('#eS');if(eS){const q=sh.querySelector('#eQ');const draw=()=>{const v=q.value.toLowerCase().trim();eS.innerHTML=sem.filter(e=>!v||e[1].toLowerCase().includes(v)).slice(0,200).map(e=>'<button data-e="'+escH(emTok(e))+'" title=":'+escH(e[1])+':"'+(imgOk(EIMG[e[0]])?'':' class="cx"')+'>'+(imgOk(EIMG[e[0]])?emHTML(e):':'+escH(e[1])+':')+'</button>').join('')||'<p class="hint">No match.</p>'};q.oninput=draw;draw()}
+     sh.querySelector('#eGo').onclick=()=>{const n=sh.querySelector('#eN').value.trim().replace(/:/g,''),id=sh.querySelector('#eI').value.replace(/\D/g,'');
+       if(!n)return sh.querySelector('#eN').focus();if(!id)return sh.querySelector('#eI').focus();
+       const {s,e}=cur();closeSheet();rep(s,e,'<'+(sh.querySelector('#eA').checked?'a':'')+':'+n+':'+id+'> ')};
+   });
+}
+const LANGS=[['','Plain','No colors'],['diff','diff','+ lines green, - lines red'],['ansi','ansi','Custom colors (desktop)'],['py','py','# comments gray'],['js','js',''],['cs','cs',''],['cpp','cpp',''],['css','css',''],['json','json',''],['yaml','yaml',''],['lua','lua',''],['sql','sql','']];
+function codeSheet(){
+  sheet('Code box','<p class="hint" style="margin-top:-4px">Puts the selected text in a code box. The language sets the colors.</p><div class="rows">'+
+   LANGS.map(l=>'<button class="row" data-l="'+l[0]+'"><span><b style="font-weight:600">'+l[1]+'</b>'+(l[2]?'<br><span class="hint" style="margin:0">'+l[2]+'</span>':'')+'</span><span class="c">```'+l[0]+'</span></button>').join('')+'</div>',sh=>{
+     sh.querySelector('.rows').onclick=e=>{const b=T(e).closest('[data-l]');if(!b)return;closeSheet();codeBlock(b.dataset.l)};
+   });
+}
+const FGL=[[0,'None'],[30,'Gray'],[31,'Red'],[32,'Green'],[33,'Yellow'],[34,'Blue'],[35,'Pink'],[36,'Cyan'],[37,'White']];
+const BGL=[[0,'None'],[40,'Deep blue'],[41,'Orange'],[42,'Marble'],[43,'Slate'],[44,'Gray'],[45,'Indigo'],[46,'Light gray'],[47,'Cream']];
+const swatches=(list,map,id,on)=>'<div class="sw" id="'+id+'">'+list.map(([c,n])=>'<button title="'+n+'" aria-label="'+n+'" data-c="'+c+'" class="'+(c?'':'none ')+(c===on?'on':'')+'" style="'+(c?'background:'+(c===37?'#fff':c===30?'#6d727a':map[c]):'')+'"></button>').join('')+'</div>';
+function pickSw(root,id,cb){root.querySelector('#'+id).onclick=e=>{const b=T(e).closest('[data-c]');if(!b)return;root.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b));cb(+b.dataset.c)}}
+function colorSheet(){
+  const o={fg:31,bg:0,b:false,u:false};const t=selText()||'colored text';
+  sheet('Colored text','<div class="prev dc" id="cP"></div><div class="lbl" style="margin-bottom:8px">Text color</div>'+swatches(FGL,FG,'cF',31)+
+   '<div class="lbl" style="margin:16px 0 8px">Background</div>'+swatches(BGL,BG,'cB',0)+
+   '<div style="display:flex;gap:18px;margin-top:10px"><label class="chk"><input type="checkbox" id="cBo"> Bold</label><label class="chk"><input type="checkbox" id="cU"> Underline</label></div>'+
+   '<p class="hint">Goes in a colored code box. Colors show on desktop and web; the Discord phone app shows plain text. Use the Copy button so the hidden color codes come along.</p>'+
+   '<div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="cGo">Apply color</button></div>',sh=>{
+     const draw=()=>{sh.querySelector('#cP').innerHTML=codeHTML('ansi\n'+ansiWrap(t.split('\n')[0].slice(0,60),o).str)};
+     pickSw(sh,'cF',c=>{o.fg=c;draw()});pickSw(sh,'cB',c=>{o.bg=c;draw()});
+     sh.querySelector('#cBo').onchange=e=>{o.b=e.target.checked;draw()};sh.querySelector('#cU').onchange=e=>{o.u=e.target.checked;draw()};
+     sh.querySelector('[data-x]').onclick=closeSheet;sh.querySelector('#cGo').onclick=()=>{closeSheet();applyColor(o)};draw();
+   });
+}
+function zebraSheet(){
+  const o={mode:'gw',a:37,b:34,swap:false};
+  const {s,e}=cur();const v=ta.value;
+  const lines=s===e?v.split('\n'):lineRange().lines;
+  let sampleL=lines.filter(l=>l.trim()&&!/^```/.test(l)).slice(0,5);if(sampleL.length<2)sampleL=['First line','Second line','Third line','Fourth line'];
+  const modes=[['gw','Gray / White'],['gray','Gray / White (phone-friendly)'],['gr','Green / Red'],['g','Green / Plain'],['ansi','Pick colors']];
+  const hints={gw:'No extra symbols. Colors show on desktop and web; the Discord phone app shows the list without colors.',gray:'Shows colors on phones too, but the gray lines start with a # (that is how Discord colors them).',gr:'Works on phones too. Lines start with + or -.',g:'Works on phones too. Green lines start with +.',ansi:'No extra symbols. Desktop and web only.'};
+  sheet('Striped lines','<p class="hint" style="margin-top:-4px">Puts '+(s===e?'the whole message':'the selected lines')+' in a code box with every other line colored. Good for name lists.</p>'+
+   '<div class="chips" id="zM" style="margin-bottom:14px">'+modes.map((m,i)=>'<button class="chip'+(i?'':' on')+'" data-m="'+m[0]+'">'+m[1]+'</button>').join('')+'</div>'+
+   '<div id="zC" hidden><div class="lbl" style="margin-bottom:8px">Color 1</div>'+swatches(FGL.slice(1),FG,'zA',37)+'<div class="lbl" style="margin:14px 0 8px">Color 2</div>'+swatches(FGL.slice(1),FG,'zB',34)+'</div>'+
+   '<label class="chk"><input type="checkbox" id="zS"> Start with the second color</label>'+
+   '<div class="lbl" style="margin:8px 0 6px">Preview</div><div class="prev dc" id="zP"></div>'+
+   '<p class="hint" id="zH"></p>'+
+   '<div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" id="zGo">Apply</button></div>',sh=>{
+     const draw=()=>{sh.querySelector('#zP').innerHTML=codeHTML(buildZebra(sampleL,o).slice(3,-3));sh.querySelector('#zH').textContent=hints[o.mode];sh.querySelector('#zC').hidden=o.mode!=='ansi'};
+     sh.querySelector('#zM').onclick=e=>{const b=T(e).closest('[data-m]');if(!b)return;o.mode=b.dataset.m;sh.querySelectorAll('#zM .chip').forEach(c=>c.classList.toggle('on',c===b));draw()};
+     pickSw(sh,'zA',c=>{o.a=c;draw()});pickSw(sh,'zB',c=>{o.b=c;draw()});
+     sh.querySelector('#zS').onchange=e=>{o.swap=e.target.checked;draw()};
+     sh.querySelector('[data-x]').onclick=closeSheet;sh.querySelector('#zGo').onclick=()=>{closeSheet();applyZebra(o)};draw();
+   });
+}
+function refSheet(){
+  const now=Math.floor(Date.now()/1000)+3600*26;
+  const R=[['Text',[['Bold','**bold**'],['Italic','*italic*'],['Bold italic','***bold italic***'],['Underline','__underline__'],['Strikethrough','~~strikethrough~~'],['Spoiler','||spoiler||'],['Inline code','`code`'],['Show a symbol as plain text','\\*not italic\\*']]],
+    ['Lines',[['Big header','# Header'],['Medium header','## Header'],['Small header','### Header'],['Subtext','-# small gray text'],['Bullet','- item'],['Nested bullet','  - item'],['Numbered','1. item'],['Quote one line','> quote'],['Quote everything after','>>> quote']]],
+    ['Blocks',[['Code box','```\ncode box\n```'],['Green / red lines','```diff\n+ green line\n- red line\n```']]],
+    ['Links, time & mentions',[['Clickable word','[text](https://example.com)'],['Link without preview','<https://example.com>'],['Countdown','<t:'+now+':R>'],['Full date','<t:'+now+':F>'],['User mention','<@123456789012345678>'],['Role mention','<@&123456789012345678>'],['Channel','<#123456789012345678>'],['Custom emoji','<:name:123456789012345678>']]]];
+  const blockish=x=>/^(#|-#|- |  - |1\. |> |>>> |```)/.test(x);
+  sheet('Help & cheat sheet','<p class="hint" style="margin-top:-4px">Type in the <b>Live editor</b> like a normal text box: select words and tap a button. The <b>Raw text</b> shows the Discord code; Copy sends that. You can edit either one. Typing Discord symbols like **this** in the live editor works too. Type @ or # to mention people, roles and channels, or : plus two letters for emojis, from your saved servers (add them under Mention → Servers). Links show a preview card like Discord; put a link in &lt; &gt; or tick “Hide the link preview” to turn it off.</p><div class="ref">'+R.map(([h,items])=>'<h3>'+h+'</h3><div class="rows">'+items.map(([n,x])=>'<button class="row" data-s="'+escH(x)+'"><span class="r1"><span>'+n+'</span><span class="c">'+escH(x.split('\n')[0])+(x.includes('\n')?' …':'')+'</span></span><span class="dc">'+render(x)+'</span></button>').join('')+'</div>').join('')+
+   '</div><p class="hint" style="margin-top:14px">Tap any row to insert it.</p>',sh=>{
+     sh.querySelector('.ref').onclick=e=>{const b=T(e).closest('[data-s]');if(!b)return;const x=b.dataset.s;closeSheet();
+       if(blockish(x))insertBlock(x);else{const {s,e:en}=cur();rep(s,en,x)}};
+   });
+}
+
+/* ================= wiring ================= */
+const ACT={b:()=>wrap('**'),i:()=>wrap('*'),u:()=>wrap('__'),s:()=>wrap('~~'),sp:()=>wrap('||'),ic:()=>wrap('`'),
+  h1:()=>heading('# '),h2:()=>heading('## '),h3:()=>heading('### '),sub:()=>heading('-# '),
+  ul:()=>list(false),ol:()=>list(true),nest,q:quote,mq:mquote,
+  cb:codeSheet,color:colorSheet,zebra:zebraSheet,hr:()=>insertBlock('━'.repeat(22)),
+  link:linkSheet,time:timeSheet,mention:mentionSheet,emoji:emojiSheet,
+  esc:escapeSel,clr:clearFmt,undo:()=>undoRedo(-1),redo:()=>undoRedo(1)};
+function run(a){if(a==='done'){const x=document.activeElement;if(x&&x.blur)x.blur();setTimeout(kbState,0);return}if(!ACT[a])return;if(a!=='undo'&&a!=='redo'){if(mode==='live')captureLive();else sel={s:ta.selectionStart,e:ta.selectionEnd}}ACT[a]()}
+const tb=$('#tb');
+tb.addEventListener('mousedown',e=>{if(T(e).closest('.t,.sg'))e.preventDefault()});
+tb.addEventListener('click',e=>{const p=T(e).closest('[data-pick]');if(p){pickSug(+p.dataset.pick);return}const b=T(e).closest('[data-a]');if(b)run(b.dataset.a)});
+function keys(e){
+  const mod=e.ctrlKey||e.metaKey;if(!mod)return;const k=e.key.toLowerCase();
+  const map={b:'b',i:'i',u:'u',e:'ic',k:'link'};
+  if(k==='z'&&mode==='live'){e.preventDefault();run(e.shiftKey?'redo':'undo');return}
+  if(k==='y'&&mode==='live'){e.preventDefault();run('redo');return}
+  if(e.shiftKey&&k==='x'){e.preventDefault();run('s');return}
+  if(k==='enter'){e.preventDefault();copy();return}
+  if(!e.shiftKey&&map[k]){e.preventDefault();run(map[k])}
+}
+ta.addEventListener('keydown',keys);live.addEventListener('keydown',keys);
+async function copy(){
+  if(mode==='live')ta.value=serialize();
+  const v=ta.value;if(!v.trim())return toast('Nothing to copy yet');
+  try{await navigator.clipboard.writeText(v);toast('Copied. Paste it into Discord.')}
+  catch(_){const was=mode;ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(__){}mode=was;toast(ok?'Copied. Paste it into Discord.':'Copy was blocked. Open Raw text and copy it there.')}
+}
+function replaceAll(text,msg){
+  const old=ta.value;ta.value=text;sel={s:0,e:0};meta();pushHist(text);renderLive(text);
+  if(msg)toast(msg,old?{label:'Undo',fn:()=>{ta.value=old;meta();pushHist(old);renderLive(old)}}:null);
+}
+function sample(){
+  const d=new Date();d.setDate(d.getDate()+(((6-d.getDay())+7)%7||7));d.setHours(20,0,0,0);const u=Math.floor(d/1000);
+  return ['# Weekend Raid Night','-# Posted by the officer team','','**When:** <t:'+u+':F> (<t:'+u+':R>)','**Bring:** full potions and __repair kits__','',
+    '- Arrive 10 minutes early','- Voice chat is *optional*','  - but ||very|| helpful','','> Read the pinned guide before you join.','',
+    FENCE+'diff','+ Sign-ups are open','- No alts this week',FENCE,'[Raid guide](<https://example.com>) · ~~Friday~~ moved to Saturday'].join('\n');
+}
+$('#bCopy').onclick=copy;
+$('#bClear').onclick=()=>{if(!ta.value)return;$('#sampleNote').hidden=true;replaceAll('','Cleared');live.focus()};
+$('#bSample').onclick=()=>{replaceAll(sample(),'Sample loaded');$('#sampleNote').hidden=false};
+$('#bRef').onclick=refSheet;
+$('#tabs').onclick=e=>{const b=T(e).closest('[data-v]');if(!b)return;if(mode==='live')ta.value=serialize();
+  document.body.dataset.view=b.dataset.v;mode=b.dataset.v==='raw'?'md':'live';if(mode==='live')renderLive(ta.value);meta();
+  $('#tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+
+
+/* ---------- @ and # suggestions while typing ---------- */
+const sugEl=$('#sug');let sugItems=[],sugTrig='',sugT;
+function sugSource(kind,q){
+  const sv=curSrv(),out=[];
+  if(kind===':'){const v=q.toLowerCase(),seen=new Set(),pool=[...(sv?sv.em||[]:[]),...SERVERS.filter(x=>x!==sv).flatMap(x=>x.em||[])];
+    pool.filter(e=>e[1].toLowerCase().includes(v)).sort((a,b)=>(a[1].toLowerCase().startsWith(v)?0:1)-(b[1].toLowerCase().startsWith(v)?0:1)).forEach(e=>{if(seen.has(e[0])||out.length>=10)return;seen.add(e[0]);out.push({tok:emTok(e),html:emHTML(e)+' <span style="font-size:13px">:'+escH(e[1])+':</span>'})});
+    Object.keys(EM).filter(k=>k.includes(v)).slice(0,14-out.length).forEach(k=>out.push({tok:EM[k],html:EM[k]+' <span style="font-size:13px">:'+escH(k)+':</span>'}));return out}
+  if(kind==='#'){if(sv)itemsOf(sv,'ch',q).slice(0,12).forEach(x=>out.push({tok:'<#'+x[0]+'>',html:labelOf('ch',x)}))}
+  else{['everyone','here'].filter(w=>w.startsWith(q.toLowerCase())).forEach(w=>out.push({tok:'@'+w,html:'<b>@'+w+'</b>'}));
+    if(sv){itemsOf(sv,'ro',q).slice(0,6).forEach(x=>out.push({tok:'<@&'+x[0]+'>',html:labelOf('ro',x)}));itemsOf(sv,'me',q).slice(0,8).forEach(x=>out.push({tok:'<@'+x[0]+'>',html:labelOf('me',x)}))}}
+  return out.slice(0,14);
+}
+function hideSug(){if(sugEl.hidden)return;sugEl.hidden=true;sugEl.innerHTML='';tb.classList.remove('sugging');sugItems=[]}
+function checkSug(){
+  let before='';
+  if(mode==='live'){const g=getSelection();if(document.activeElement!==live||!g.rangeCount||!g.isCollapsed||!live.contains(g.anchorNode)||g.anchorNode.nodeType!==3)return hideSug();before=g.anchorNode.data.slice(0,g.anchorOffset)}
+  else{if(document.activeElement!==ta||ta.selectionStart!==ta.selectionEnd)return hideSug();before=ta.value.slice(0,ta.selectionStart).split('\n').pop()}
+  const m=before.match(/(?:^|[\s(>])([@#:])([^\s@#<>():]{0,32})$/);if(!m)return hideSug();if(m[1]===':'&&m[2].length<2)return hideSug();
+  const list=sugSource(m[1],m[2]);if(!list.length)return hideSug();
+  sugItems=list;sugTrig=m[1];
+  sugEl.innerHTML='<span class="k">'+(m[1]==='#'?'Channels':m[1]===':'?'Emoji':'Mention')+'</span>'+list.map((x,i)=>'<button class="sg" data-pick="'+i+'" type="button">'+x.html+'</button>').join('');
+  if(sugEl.hidden){sugEl.hidden=false;tb.classList.add('sugging');tb.scrollLeft=0}
+}
+function pickSug(i){
+  const it=sugItems[i];if(!it)return;
+  if(mode==='live')captureLive();else sel={s:ta.selectionStart,e:ta.selectionEnd};
+  const md=ta.value,s0=sel.s,t=md.lastIndexOf(sugTrig,s0-1);
+  const st=(t>=0&&s0-t<=34&&!/[\n]/.test(md.slice(t,s0)))?t:s0;
+  hideSug();rep(st,sel.e,it.tok+' ');
+}
+const sugLater=()=>{clearTimeout(sugT);sugT=setTimeout(checkSug,40)};
+live.addEventListener('input',sugLater);ta.addEventListener('input',sugLater);
+['keyup','click'].forEach(ev=>ta.addEventListener(ev,sugLater));
+document.addEventListener('selectionchange',()=>{if(document.activeElement===live&&!sugEl.hidden)sugLater()});
+[live,ta].forEach(el=>{
+  el.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==live&&document.activeElement!==ta)hideSug()},150));
+  el.addEventListener('keydown',e=>{if(sugEl.hidden)return;
+    if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();e.stopImmediatePropagation();pickSug(0)}
+    else if(e.key==='Escape'){e.preventDefault();hideSug()}},true);
+});
+/* ---------- phone keyboard: the app shrinks to the space above the keyboard; toolbar sits on the keyboard ---------- */
+const touch=matchMedia('(pointer:coarse)').matches,space=$('#tbSpace');
+const kbUp=()=>{const vv=window.visualViewport;return touch&&!!vv&&innerHeight-vv.height>120};
+const bs=document.body.style;
+function placeKb(){
+  const vv=window.visualViewport,up=kbUp();
+  const hs=document.documentElement.style;
+  if(up){bs.height=hs.height=vv.height+'px'}else{bs.height=hs.height=''}
+  if(window.scrollY||window.scrollX)window.scrollTo(0,0);
+  document.body.classList.toggle('kbfit',up);
+  if(up)keepCaret();
+}
+function keepCaret(){
+  if(document.activeElement!==live)return;const g=getSelection();if(!g.rangeCount)return;
+  let r=g.getRangeAt(0).getBoundingClientRect();
+  if(!r.height){const n=g.anchorNode;const el=n&&(n.nodeType===3?n.parentElement:n);if(!el||!el.getBoundingClientRect)return;r=el.getBoundingClientRect()}
+  const sc=live.closest('.scroll');if(!sc)return;const bx=sc.getBoundingClientRect();
+  if(r.bottom>bx.bottom-12)sc.scrollTop+=r.bottom-bx.bottom+48;else if(r.top<bx.top+8)sc.scrollTop-=bx.top-r.top+48;
+}
+function kbState(){
+  const a=document.activeElement,on=touch&&(a===live||a===ta)&&!scrim.classList.contains('on');
+  const wasE=document.body.classList.contains('editing');document.body.classList.toggle('editing',on);if(on&&!wasE)tb.scrollLeft=0;placeKb();setTimeout(placeKb,350);
+}
+['focusin','focusout'].forEach(ev=>document.addEventListener(ev,()=>setTimeout(kbState,60)));
+let pkRaf=0;const pk=()=>{cancelAnimationFrame(pkRaf);pkRaf=requestAnimationFrame(placeKb)};
+if(window.visualViewport){visualViewport.addEventListener('resize',pk);visualViewport.addEventListener('scroll',pk)}
+addEventListener('scroll',()=>{if(touch&&(window.scrollY||window.scrollX))window.scrollTo(0,0)},{passive:true});
+live.addEventListener('input',()=>{if(document.body.classList.contains('kbfit'))requestAnimationFrame(keepCaret)});
+document.querySelectorAll('.scroll,.pane').forEach(el=>el.addEventListener('click',e=>{if(!touch)return;if(e.target===el||e.target.classList.contains('scroll')){const a=document.activeElement;if(a===live||a===ta)a.blur()}}));
+/* tap toolbar buttons without stealing focus or the selection */
+let tx=0,ty=0,tMoved=false;
+tb.addEventListener('touchstart',e=>{const p=e.touches[0];tx=p.clientX;ty=p.clientY;tMoved=false},{passive:true});
+tb.addEventListener('touchmove',e=>{const p=e.touches[0];if(Math.abs(p.clientX-tx)>8||Math.abs(p.clientY-ty)>8)tMoved=true},{passive:true});
+tb.addEventListener('touchend',e=>{if(tMoved)return;const p=T(e).closest('[data-pick]');if(p){e.preventDefault();pickSug(+p.dataset.pick);return}const b=T(e).closest('[data-a]');if(!b)return;e.preventDefault();run(b.dataset.a)});
+
+/* ---------- draft and servers are kept only in this browser ---------- */
+let cloudCol=null,cloudQ=Promise.resolve();
+function cloudServer(sv,delId){if(!cloudCol)return;cloudQ=cloudQ.then(async()=>{try{
+  if(sv){let me=sv.me;const body=()=>({name:sv.name,ch:sv.ch,ro:sv.ro,me,em:sv.em||[],at:sv.at||Date.now()});while(JSON.stringify(body()).length>240000&&me.length>50)me=me.slice(0,Math.floor(me.length*.8));await cloudCol.doc('srv_'+sv.id).set(body());
+    const imgs=(sv.em||[]).filter(e=>EIMG[e[0]]).map(e=>[e[0],EIMG[e[0]]]);let chunk={},size=0,k=0;const flush=async()=>{await cloudCol.doc('img_'+sv.id+'_'+k).set({d:chunk,at:Date.now()});k++;chunk={};size=0};
+    for(const [id,u] of imgs){if(size+u.length>200000&&size)await flush();chunk[id]=u;size+=u.length+30}if(size)await flush();
+    for(let j=k;j<k+6;j++){const r=cloudCol.doc('img_'+sv.id+'_'+j);const g=await r.get();if(!g.exists)break;await r.delete()}}
+  else{await cloudCol.doc('srv_'+delId).delete();for(let j=0;j<12;j++){const r=cloudCol.doc('img_'+delId+'_'+j);const g=await r.get();if(!g.exists)break;await r.delete()}}
+}catch(_){}})}
+function cloudPrefs(){if(!cloudCol)return;cloudQ=cloudQ.then(()=>cloudCol.doc('prefs').set({active:activeSrv||'',at:Date.now()}).catch(()=>{}))}
+async function syncServers(col){
+  try{
+    const qs=await col.get();cloudCol=col;let changed=false;const seen=new Set();
+    qs.docs.forEach(d=>{
+      if(d.id==='prefs'){const p=d.data()||{};if(p.active&&p.active!==activeSrv){activeSrv=String(p.active);changed=true}return}
+      if(d.id.startsWith('img_')){const v=d.data()||{};Object.entries(v.d||{}).forEach(([k,u])=>{if(imgOk(u)&&!EIMG[k]){EIMG[k]=u;changed=true}});return}
+      if(!d.id.startsWith('srv_'))return;const v=d.data()||{},id=d.id.slice(4);seen.add(id);
+      const loc=SERVERS.find(x=>x.id===id);
+      if(!loc||(+v.at||0)>(+loc.at||0)){const sv={id,name:String(v.name||'Server'),ch:v.ch||[],ro:v.ro||[],me:v.me||[],em:v.em||[],at:+v.at||Date.now()};
+        if(loc)SERVERS[SERVERS.indexOf(loc)]=sv;else SERVERS.push(sv);changed=true}
+    });
+    SERVERS.filter(x=>!seen.has(x.id)).forEach(x=>cloudServer(x));
+    if(changed){rebuildMaps();try{localStorage.setItem('dfmt-emoji-img',JSON.stringify(EIMG));localStorage.setItem('dfmt-servers',JSON.stringify(SERVERS));localStorage.setItem('dfmt-active',activeSrv||'')}catch(_){}
+      if(document.activeElement!==live)renderLive(ta.value);}
+  }catch(_){}
+}
+let booted=false,userEdited=false,cloudDoc=null,cloudT,cloudBusy=false,cloudAgain=false,lastCloud=null;
+function scheduleCloud(){if(!cloudDoc)return;clearTimeout(cloudT);cloudT=setTimeout(saveCloud,1200)}
+async function saveCloud(){
+  if(!cloudDoc)return;if(cloudBusy){cloudAgain=true;return}
+  const v=ta.value;if(v===lastCloud)return;
+  cloudBusy=true;try{await cloudDoc.set({text:v,at:Date.now()});lastCloud=v}catch(e){if(e&&e.code==='invalid_argument')cloudDoc=null}
+  cloudBusy=false;if(cloudAgain){cloudAgain=false;saveCloud()}
+}
+const flushLocal=()=>{try{localStorage.setItem('dfmt-draft',ta.value);localStorage.setItem('dfmt-draft-at',String(Date.now()))}catch(_){}};
+addEventListener('pagehide',()=>{flushLocal();if(cloudDoc&&ta.value!==lastCloud)saveCloud()});
+addEventListener('beforeunload',flushLocal);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushLocal();if(document.visibilityState==='hidden'&&cloudDoc&&ta.value!==lastCloud){clearTimeout(cloudT);saveCloud()}});
+async function initCloud(localAt){
+  return;
+  try{
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+    const id=await user.id();if(!id)return;
+    syncServers(db.collection('data/users/'+id));
+    const ref=db.doc('data/users/'+id+'/draft');const snap=await ref.get();cloudDoc=ref;
+    if(snap.exists){const d=snap.data()||{};lastCloud=typeof d.text==='string'?d.text:null;
+      if(!userEdited&&lastCloud!==null&&(+d.at||0)>localAt&&lastCloud!==ta.value){
+        booted=false;ta.value=lastCloud;meta();renderLive(ta.value);pushHist(ta.value);$('#sampleNote').hidden=true;booted=true;
+        try{localStorage.setItem('dfmt-draft',lastCloud);localStorage.setItem('dfmt-draft-at',String(+d.at))}catch(_){}
+      }else if(ta.value!==lastCloud&&(userEdited||localAt))saveCloud();
+    }else if(userEdited||localAt)saveCloud();
+  }catch(_){}
+}
+$('#when').textContent='Today at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+let draft=null,localAt=0;try{draft=localStorage.getItem('dfmt-draft');localAt=+(localStorage.getItem('dfmt-draft-at')||0)}catch(_){}
+if(draft!==null){ta.value=draft}else{ta.value=sample();$('#sampleNote').hidden=false}
+meta();renderLive(ta.value);pushHist(ta.value);booted=true;initCloud(draft!==null?localAt:0);
+window.__dfmt={serialize,render};
+}
+</script>
+</body>
+</html>

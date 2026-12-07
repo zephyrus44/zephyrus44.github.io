@@ -17,6 +17,7 @@
 window.ARC_GROUPS = [
   { id: "planners",    name: "Event planners" },
   { id: "calculators", name: "Calculators" },
+  { id: "discord",     name: "Discord" },
 ];
 
 window.ARC_TOOLS = [
@@ -88,6 +89,16 @@ window.ARC_TOOLS = [
     page: "tools/speedups/",
     aliases: ["speedup"],
   },
+  {
+    id: "discord-formatter",
+    name: "Discord Formatter",
+    group: "discord",
+    blurb: "Write Discord messages with formatting, colors, timestamps and mentions, then copy them into Discord.",
+    accent: "#5865F2",
+    icon: "chat",
+    page: "tools/discord-formatter/",
+    aliases: ["formatter"],
+  },
 ];
 
 /* Tool icons: 24×24 line drawings (SVG path data). */
@@ -99,4 +110,5 @@ window.ARC_ICONS = {
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
   hourglass: '<path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3v2.5c0 2.6 4.5 4 4.5 6.5s-4.5 3.9-4.5 6.5V21M16.5 3v2.5c0 2.6-4.5 4-4.5 6.5s4.5 3.9 4.5 6.5V21"/>',
   cycle: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5V9H15"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
 };
