@@ -96,7 +96,7 @@ button,input,select{font:inherit;color:inherit}
 .srvbar select{flex:1}
 .addg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.3fr);gap:8px}
 @media(max-width:600px){.addg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addg select{grid-column:1/-1}}
-.cem img{width:1.375em;height:1.375em;object-fit:contain;vertical-align:-.3em}
+.cem,.cem img{width:1.375em;height:1.375em;object-fit:contain;vertical-align:-.3em}
 .emi{width:22px;height:22px;object-fit:contain;vertical-align:-5px}
 .em .emi{width:30px;height:30px}
 .em button.cx{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
@@ -319,7 +319,8 @@ function tsFmt(n,f){
 function rel(d){const s=(d-Date.now())/1000,a=Math.abs(s),r=new Intl.RelativeTimeFormat([],{numeric:'auto'});
   const u=a<60?['second',1]:a<3600?['minute',60]:a<86400?['hour',3600]:a<2592000?['day',86400]:a<31536000?['month',2592000]:['year',31536000];
   return r.format(Math.round(s/u[1]),u[0])}
-const atom=(raw,cls,html,title)=>'<span class="'+cls+'" data-raw="'+escH(raw)+'" contenteditable="false"'+(title?' title="'+escH(title)+'"':'')+'>'+html+'</span>';
+const ZW='\u200b';
+const atom=(raw,cls,html,title)=>'<span class="'+cls+'" data-raw="'+escH(raw)+'" contenteditable="false"'+(title?' title="'+escH(title)+'"':'')+'>'+html+'</span>'+ZW;
 function inline(s){
   const ph=[];const put=h=>'\u0000'+(ph.push(h)-1)+'\u0000';
   s=s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(m,a,c)=>put('<code>'+escH(c.replace(/^ (.+) $/,'$1'))+'</code>'));
@@ -332,7 +333,7 @@ function inline(s){
    .replace(/<#(\d+)>/g,(m,id)=>{const c=MAP.ch[id];return put(atom(m,'mn',(c?chIcon(c[2]):'#')+' '+escH(c?c[1]:'channel'),c?'':'Channel '+id))})
    .replace(/<\/([\w-]+(?: [\w-]+){0,2}):(\d+)>/g,(m,n)=>put(atom(m,'mn','/'+escH(n))))
    .replace(/<id:(customize|browse|guide)>/g,(m,k)=>put(atom(m,'mn',{customize:'Channels &amp; Roles',browse:'Browse Channels',guide:'Server Guide'}[k])))
-   .replace(/<a?:(\w{2,32}):(\d+)>/g,(m,n,id)=>imgOk(EIMG[id])?put('<span class="cem" data-raw="'+escH(m)+'" contenteditable="false" title=":'+escH(n)+':"><img src="'+EIMG[id]+'" alt=":'+escH(n)+':"></span>'):put(atom(m,'ce',':'+escH(n)+':','Custom emoji')))
+   .replace(/<a?:(\w{2,32}):(\d+)>/g,(m,n,id)=>imgOk(EIMG[id])?put('<img class="cem" data-raw="'+escH(m)+'" src="'+EIMG[id]+'" alt=":'+escH(n)+':" title=":'+escH(n)+':">'+ZW):put(atom(m,'ce',':'+escH(n)+':','Custom emoji')))
    .replace(/https?:\/\/[^\s<]+[^\s<.,:;"')\]]/g,u=>put('<a href="'+escH(u)+'" data-href="'+escH(u)+'" data-np="0" data-bare="1" target="_blank" rel="noopener">'+escH(u)+'</a>'))
    .replace(/@(everyone|here)\b/g,m=>put(atom(m,'mn',m)));
   s=escH(s)
@@ -407,9 +408,9 @@ function render(v,isLive){
 }
 
 /* ================= Live editor DOM -> Discord markdown ================= */
-const INL=new Set(['B','STRONG','I','EM','U','S','STRIKE','DEL','SPAN','A','CODE','FONT','SUB','SUP','SMALL','MARK','EIMG']);
+const INL=new Set(['B','STRONG','I','EM','U','S','STRIKE','DEL','SPAN','A','CODE','FONT','SUB','SUP','SMALL','MARK','IMG']);
 const isInl=n=>n.nodeType===3||(n.nodeType===1&&INL.has(n.tagName));
-const nb=s=>s.replace(/ /g,' ');
+const nb=s=>s.replace(/ /g,' ').replace(/\u200b/g,'');
 function wrapM(m,inner){const c=inner.trim();if(!c)return inner;const a=inner.match(/^\s*/)[0],z=inner.match(/\s*$/)[0];return a+m+c+m+z}
 function kids(n,skipMk){let s='';n.childNodes.forEach(c=>{if(skipMk&&c.classList&&c.classList.contains('mk'))return;s+=inl(c)});return s}
 function inl(n){
@@ -551,6 +552,12 @@ live.addEventListener('beforeinput',e=>{
     return rep(s,en,'\n');
   }
   if(t==='deleteContentBackward'){
+    const g0=getSelection();
+    if(g0.rangeCount&&g0.isCollapsed){let n=g0.anchorNode,o=g0.anchorOffset;
+      if(n.nodeType===3&&o>0&&n.data[o-1]==='\u200b'&&o===1){const prev=n.previousSibling;
+        if(prev&&prev.nodeType===1&&prev.dataset&&prev.dataset.raw!=null){e.preventDefault();prev.remove();n.data=n.data.slice(1);
+          const r=document.createRange();r.setStart(n,0);r.collapse(true);g0.removeAllRanges();g0.addRange(r);syncFromLive();return}}
+      if(n.nodeType===1&&o>0){const prev=n.childNodes[o-1];if(prev&&prev.nodeType===1&&prev.dataset&&prev.dataset.raw!=null){e.preventDefault();prev.remove();syncFromLive();return}}}
     const g=getSelection();if(!g.rangeCount||!g.isCollapsed)return;
     captureLive();const v=ta.value,{s}=sel,ls=v.lastIndexOf('\n',s-1)+1;
     const m=v.slice(ls).match(/^(>>> |> )?(#{1,3} |-# |\s*[-*] |\s*\d+\. )?/);const pl=m?m[0].length:0;
