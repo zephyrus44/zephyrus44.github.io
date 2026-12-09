@@ -147,6 +147,7 @@ textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8
 .goal .ch{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);text-align:center}
 .goal .tt{font-weight:600;font-size:13px;line-height:1.3}
 .goal .meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.goal .meta .hon{color:#E0B25A;font-weight:600;white-space:nowrap}
 .goal.done .tt{color:var(--muted)}
 .pill{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:999px;white-space:nowrap}
 .p-done{background:var(--ok-soft);color:var(--ok)}
@@ -586,7 +587,7 @@ const CH=[
  [7,"Capture 1 Lv.2 Pass","A",T.p2,U(10,19)],[8,"Capture 1 Restorative Site","A",T.rest,U(10,20)],[9,"Capture 1 Corrupted Great Tree","A",T.ctree,U(10,21)],
  [10,"Capture 1 Pantheon","A",T.pantheon,U(10,22)],[11,"Capture 1 Lv.3 Pass","A",T.p3,U(10,23)],[12,"Capture 1 Lv.4 Pass","A",T.p4,U(10,24)],
  [13,"Capture the Ziggurat of Corruption","W",T.zig,U(10,25)]
-].map(([n,t,m,ty,st])=>({id:"c"+n,n,title:t,m,ty,start:st,end:st+864e5}));
+].map(([n,t,m,ty,st])=>({id:"c"+n,n,title:t,m,ty,start:st,end:st+864e5,hon:[0,10,10,20,20,50,80,10,10,20,20,60,60,100][n]}));
 /* Event schedule: rounds every 56 days from Oct 3, 2026 (00:00 UTC), same as the Era Grouping calculator.
    Announcement 5d, Matching 1d, Reveal & Prelude 5d, Land of the Abyss 14d, Closing 3d.
    Chapter times are in CH_H below. */
@@ -643,9 +644,9 @@ const STC={target:"#ffffff",captured:"#f5a524",restored:"#22c55e"};
 const evStart=()=>{const v=S.evStart; return (typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v))?fromYMD(v):estStart();};
 /* Chapters open daily at 22:00 UTC, except Zone 2 (Ch.5 Oracle, Sat 18:00 and Ch.6 Grand Bazaar, Sun 18:00) per the Nov 25, 2026 update.
    Each chapter stays current until the next one opens. */
-/* Chapter opening times in hours after the round starts (00:00 UTC). Ch.1 opens with the Land of the Abyss (day 11) and lasts 22h;
+/* Chapter opening times in hours after the round starts (00:00 UTC). Ch.1–4 open daily at 00:00 UTC from the Land of the Abyss opening (day 11);
    Zone 2 opens Sat 18:00, Grand Bazaars run 30h, Zone 3 connecting Gates open Fri 22:00, and the Ziggurat runs 51h to the end (Nov 25, 2026 update). */
-const CH_H=[264,286,310,334,354,378,408,432,456,480,502,526,550], CH_END_H=601;
+const CH_H=[264,288,312,336,354,378,408,432,456,480,502,526,550], CH_END_H=601;
 function applySchedule(){const st=evStart(); CH.forEach((c,i)=>{c.start=st+CH_H[i]*HR;}); CH.forEach((c,i)=>{c.end=CH[i+1]?CH[i+1].start:st+CH_END_H*HR;});}
 applySchedule();
 if(!S.goal){const nx=CH.find(c=>!S.chDone[c.id]&&c.end>Date.now()); S.goal=nx?nx.id:"c13";}
@@ -823,7 +824,7 @@ function renderGoals(){
     box.appendChild(n); $("goalDetail").hidden=true; return;}
   if(S.tab==="chron") CH.forEach(c=>{const st=chState(c);
     const b=document.createElement("button"); b.className="goal"+(S.goal===c.id?" sel":"")+(st.k==="done"?" done":"");
-    b.innerHTML=`<span class="ch">Ch.${c.n}</span><span><div class="tt">${c.title}</div><div class="meta">${c.m==="W"?"World":"Alliance"} · ${st.meta}</div></span><span class="pill ${st.cls}">${st.pill}</span>`;
+    b.innerHTML=`<span class="ch">Ch.${c.n}</span><span><div class="tt">${c.title}</div><div class="meta">${c.m==="W"?"World":"Alliance"} · ${st.meta}${c.hon?` · <span class="hon">${c.hon} Honor</span>`:""}</div></span><span class="pill ${st.cls}">${st.pill}</span>`;
     b.onclick=()=>{S.goal=S.goal===c.id?null:c.id; save(); renderAll();}; box.appendChild(b);});
   else {const yourAl=alById(S.active);
   if(!S.alliances.length){const n=document.createElement("p"); n.className="note"; n.style.margin="0 2px 6px"; n.textContent="Add your alliance and claim territories on the map, and these count up on their own."; box.appendChild(n);}
