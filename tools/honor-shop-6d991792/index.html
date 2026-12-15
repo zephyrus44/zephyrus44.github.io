@@ -424,8 +424,23 @@
     }
   });
   document.addEventListener("change", e => { if (e.target.dataset.rank) { S.rank = S.rank || {}; S.rank[e.target.dataset.rank] = Number(e.target.value); save(); render(); } });
+  /* Put commas in plain numbers while typing, keeping the cursor in place. Shorthand like 17.9m is left alone. */
+  const liveCommas = el => {
+    const v = el.value;
+    if (!/^[\d,]*$/.test(v)) return;
+    const pos = el.selectionStart == null ? v.length : el.selectionStart;
+    const before = v.slice(0, pos).replace(/,/g, "").length;
+    const d = v.replace(/,/g, "").replace(/^0+(?=\d)/, "");
+    const f = d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "";
+    if (f === v) return;
+    el.value = f;
+    let i = 0, n = 0;
+    while (i < f.length && n < before) { if (f[i] !== ",") n++; i++; }
+    try { el.setSelectionRange(i, i); } catch (err) {}
+  };
   document.addEventListener("input", e => {
     const t = e.target;
+    if (t.classList.contains("field")) liveCommas(t);
     if (t.dataset.rank) { S.rank = S.rank || {}; S.rank[t.dataset.rank] = Number(t.value); }
     else if (t.dataset.lv) S.lv[t.dataset.lv] = parse(t.value);
     else if (t.dataset.buy) { const row = SHOP.find(r => r[0] === t.dataset.buy); S.buy[row[0]] = Math.min(row[4], parse(t.value)); }
