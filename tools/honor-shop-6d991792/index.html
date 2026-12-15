@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honor Shop</title>
+<meta name="claude:search" content="A dark, clean calculator for a mobile strategy game event shop. Enter achievement progress, tick chronicle chapters and domination missions to total the honor currency, then plan purchases against item limits and see what is left over. Also known as an honor planner or event shop budget tool.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Add up the honor you can earn in Glowworm's Ruse and plan what to buy in the Honor Shop.">
+<link rel="stylesheet" href="/theme.css">
+<script src="/nav.js" data-title="Honor Shop" data-accent="#E8A33C" defer></script>
+<style>
+  :root {
+    --bg: var(--arc-bg, #0E1116); --rail: var(--arc-rail, #12161C); --panel: var(--arc-panel, #161A21);
+    --raise: var(--arc-raise, #1C222B); --hover: var(--arc-hover, #212833);
+    --line: var(--arc-line, #232934); --line-2: var(--arc-line-2, #2E3542);
+    --text: var(--arc-text, #E8EAEE); --mut: var(--arc-mut, #8B93A1); --dim: var(--arc-dim, #5F6774);
+    --accent: #E8A33C; --accent-soft: #3A2A12; --bad: #F07A6A; --good: #5FD394;
+    --font: var(--arc-font, "Geist", system-ui, -apple-system, "Segoe UI", sans-serif);
+    --ease: var(--arc-ease, cubic-bezier(.2,.7,.2,1));
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 40px 40px 56px; }
+
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 0 0 6px; }
+  .sub { color: var(--mut); font-size: 14px; margin: 0; }
+  .seg { display: inline-flex; padding: 3px; background: var(--rail); border: 1px solid var(--line); border-radius: 10px; }
+  .seg button { height: 30px; padding: 0 16px; border: 0; border-radius: 7px; background: none; color: var(--mut); font-size: 13px; font-weight: 500; cursor: pointer; transition: color .15s, background .15s; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--raise); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 2px rgba(0,0,0,.3); }
+
+  /* summary */
+  .summary { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .hero { display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 28px; padding: 22px 24px 16px; }
+  .k { font-size: 13px; font-weight: 500; color: var(--mut); }
+  .big { font-size: 40px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; margin-top: 4px; }
+  .big small { font-size: .45em; color: var(--mut); font-weight: 500; letter-spacing: 0; margin-left: .25em; }
+  .stat { text-align: right; }
+  .stat b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .stat b.bad { color: var(--bad); }
+  .stat b.good { color: var(--good); }
+  .bar { display: flex; gap: 3px; height: 6px; margin: 0 24px 14px; border-radius: 99px; overflow: hidden; background: var(--raise); }
+  .bar i { display: block; height: 100%; background: var(--c); border-radius: 99px; transition: flex-grow .35s var(--ease); min-width: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 24px 14px; border-top: 1px solid var(--line); background: var(--rail); font-size: 12.5px; color: var(--mut); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .legend b { color: var(--text); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+
+  /* cards */
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px 16px; min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  .ch { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .ct { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .ct .dot { width: 10px; height: 10px; }
+  .cv { font-size: 15px; font-weight: 600; color: var(--c); white-space: nowrap; }
+  .cd { font-size: 12.5px; color: var(--mut); margin: 0 0 12px; }
+  .field { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--rail); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .field::placeholder { color: var(--dim); font-weight: 500; }
+  .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .lvl { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--mut); }
+  .lvl b { color: var(--text); font-weight: 600; }
+  .prog { height: 4px; border-radius: 99px; background: var(--raise); margin-top: 7px; overflow: hidden; }
+  .rk { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mut); }
+  .rk select { height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--rail) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238B93A1' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; outline: none; }
+  .rk select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .prog i { display: block; height: 100%; background: var(--c); border-radius: 99px; transition: width .3s var(--ease); }
+
+  .link { border: 0; background: none; padding: 0; color: var(--mut); font-size: 12.5px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; white-space: nowrap; }
+  .link:hover { color: var(--text); }
+
+  /* checklists */
+  .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .chk { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; min-width: 0; }
+  .chk:hover { background: var(--rail); }
+  .box { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; transition: background .15s, border-color .15s; }
+  .box svg { width: 12px; height: 12px; opacity: 0; transition: opacity .15s; }
+  .chk.on { border-color: color-mix(in srgb, var(--c) 40%, var(--line)); }
+  .chk.on .box { background: var(--c); border-color: var(--c); }
+  .chk.on .box svg { opacity: 1; }
+  .chk .tx { flex: 1; min-width: 0; }
+  .chk .t1 { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chk .t2 { display: block; font-size: 11.5px; color: var(--dim); }
+  .chk .t2.warn { color: var(--bad); }
+  .chk .hv { flex: none; font-size: 13px; font-weight: 600; color: var(--mut); }
+  .chk.on .hv { color: var(--text); }
+  .chk.locked .hv { text-decoration: line-through; color: var(--dim); }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; padding: 0 5px; border-radius: 4px; margin-right: 5px; background: var(--raise); color: var(--mut); }
+
+  /* shop */
+  .shop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .item { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; transition: border-color .2s; }
+  .item.has { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .ih { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .iname { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+  .iqty { font-size: 12px; color: var(--mut); }
+  .icost { flex: none; font-size: 13px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+  .idesc { font-size: 12px; color: var(--dim); line-height: 1.4; flex: 1; }
+  .ifoot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--mut); }
+  .ifoot b { color: var(--text); font-weight: 600; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step button { flex: none; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 9px; background: var(--raise); font-size: 16px; line-height: 1; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: background .12s, opacity .15s, transform .08s; }
+  .step button:hover { background: var(--hover); }
+  .step button:active { transform: scale(.94); }
+  .step button:disabled { opacity: .3; cursor: default; transform: none; }
+  .step input { flex: 1; min-width: 0; width: 100%; height: 32px; padding: 0 4px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--rail); text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .step input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  .got { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mut); display: flex; flex-wrap: wrap; gap: 6px; }
+  .got span { padding: 3px 9px; border-radius: 99px; background: var(--raise); color: var(--text); }
+  .got .none { background: none; padding: 3px 0; color: var(--dim); }
+
+  .foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 0 4px; font-size: 12.5px; color: var(--dim); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 820px) {
+    .wrap { padding: 20px 16px 32px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 12px 10px 24px; }
+    .top { margin-bottom: 12px; align-items: center; }
+    .top .ttl { display: none; }
+    .seg { flex: 1; }
+    .seg button { flex: 1; }
+    .hero { grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 16px 16px 12px; }
+    .hero > :first-child { grid-column: 1 / -1; }
+    .stat { text-align: left; }
+    .big { font-size: 34px; }
+    .bar { margin: 0 16px 12px; }
+    .legend { padding: 10px 16px 12px; gap: 5px 14px; }
+    .grid { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+    .card { padding: 14px 14px; border-radius: 14px; }
+    .checks { grid-template-columns: 1fr; }
+    .shop { gap: 8px; }
+    .item { padding: 10px; }
+    .foot span { display: none; }
+  }
+  @media (max-width: 380px) { .shop { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="ttl">
+      <h1>Honor Shop</h1>
+      <p class="sub">Add up the honor you can earn in Glowworm's Ruse, then plan what to buy.</p>
+    </div>
+    <div class="seg" role="tablist" aria-label="View">
+      <button type="button" data-view="earn">Earn</button>
+      <button type="button" data-view="spend">Spend</button>
+    </div>
+  </div>
+
+  <section class="summary">
+    <div class="hero">
+      <div>
+        <div class="k">Honor to spend</div>
+        <div class="big num" id="avail"></div>
+      </div>
+      <div class="stat"><span class="k">Shop plan</span><b class="num" id="plan"></b></div>
+      <div class="stat"><span class="k">Left over</span><b class="num" id="left"></b></div>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div id="vEarn">
+    <div class="grid" id="levels"></div>
+    <div class="grid">
+      <section class="card wide" id="chronCard"></section>
+      <section class="card wide" id="domCard"></section>
+      <section class="card">
+        <div class="ch"><div class="ct"><span class="dot" style="--c:#B4BCC8"></span>Other honor</div></div>
+        <p class="cd">Alliance or server rewards, or anything else not listed here.</p>
+        <input class="field" id="other" inputmode="numeric" placeholder="0" autocomplete="off">
+      </section>
+      <section class="card">
+        <div class="ch"><div class="ct"><span class="dot" style="--c:#F07A6A"></span>Already spent</div></div>
+        <p class="cd">Honor you have already used in the shop this event.</p>
+        <input class="field" id="spent" inputmode="numeric" placeholder="0" autocomplete="off">
+      </section>
+    </div>
+  </div>
+
+  <div id="vSpend" hidden>
+    <section class="card wide" style="margin-top:14px">
+      <div class="ch"><div class="ct">Shop</div><button type="button" class="link" id="clearShop">Clear plan</button></div>
+      <p class="cd">Set how many times you'll buy each item. Limits are per event.</p>
+      <div class="shop" id="shop"></div>
+      <div class="got" id="got"></div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <span>Type amounts like 17.8m or 1.5b. Everything is saved in this browser.</span>
+    <button type="button" class="link" id="clearAll">Clear everything</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const fmt = n => Math.round(n).toLocaleString("en-US");
+  const short = n => n >= 1e9 ? +(n / 1e9).toFixed(2) + "B" : n >= 1e6 ? +(n / 1e6).toFixed(2) + "M" : n >= 1e3 ? +(n / 1e3).toFixed(1) + "K" : String(n);
+  const parse = s => {
+    s = String(s || "").trim().toLowerCase().replace(/,/g, "").replace(/\s/g, "");
+    const m = s.match(/^(\d*\.?\d+)([kmb])?$/); if (!m) return 0;
+    return Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1));
+  };
+  const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="#0E1116" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+
+  /* Achievement tiers: [goal, honor] for Lv.1 to Lv.25 */
+  const TIER_HONOR = [5,10,15,20,25,30,35,40,45,50,55,60,70,80,90,100,120,140,160,180,200,220,240,270,300];
+  const LEVELS = [
+    { key: "valor", name: "Valor", color: "#E07A5F", what: "War Points earned",
+      goals: [1e6,5e6,10e6,20e6,30e6,40e6,60e6,80e6,100e6,150e6,200e6,300e6,400e6,600e6,800e6,1e9,1.5e9,2e9,2.5e9,3e9,4e9,5e9,6e9,7e9,8e9],
+      honor: [10,15,20,25,30,40,50,60,70,80,100,120,140,160,180,200,250,300,350,400,450,500,550,600,700] },
+    { key: "devotion", name: "Devotion", color: "#5FD394", what: "Lightstones donated",
+      goals: [1e4,5e4,1e5,2e5,3e5,4e5,5e5,6e5,8e5,1e6,1.2e6,1.5e6,2e6,2.5e6,3e6,4e6,5e6,6e6,7e6,8e6,9e6,10e6,11e6,12e6,14e6],
+      honor: TIER_HONOR },
+    { key: "mastery", name: "Mastery", color: "#5A9FE6", what: "Lightcore research completed",
+      goals: [5,10,30,50,70,90,100,110,120,130,140,150,160,180,200,220,240,260,280,300,320,340,360,380,400],
+      honor: TIER_HONOR },
+  ];
+  /* Personal ranking rewards: same honor on the Valor, Devotion and Mastery boards */
+  const RANKS = [["Not ranked",0],["1st",3750],["2nd",3000],["3rd",2250],["4–5",1500],["6–10",750],["11–15",600],["16–20",450],["21–25",300],["26–50",150],["51–100",75],["101–200",30]];
+  const CHRON = [
+    ["Capture 1 Lv.1 Post", 10], ["Capture 1 Bastion", 10], ["Capture 1 Plagued Great Tree", 20],
+    ["Capture 1 Temple", 20], ["Capture 1 Oracle", 50], ["Capture 1 Grand Bazaar", 80],
+    ["Capture 1 Lv.2 Pass", 10], ["Capture 1 Restorative Site", 10], ["Capture 1 Corrupted Great Tree", 20],
+    ["Capture 1 Pantheon", 20], ["Capture 1 Lv.3 Pass", 60], ["Capture 1 Lv.4 Pass", 60],
+    ["Capture the Ziggurat of Corruption", 100],
+  ];
+  /* Domination: [title, Alliance/World, honor, requirements] */
+  const DOM = [
+    ["Capture 10 Territories in the Land of the Abyss", "A", 30, {}],
+    ["Capture 30 Territories in the Land of the Abyss", "A", 60, {}],
+    ["Capture 50 Territories in the Land of the Abyss", "A", 90, {}],
+    ["Capture 1 Bastion", "A", 60, { valor: 7 }],
+    ["Capture 2 Great Trees", "A", 60, { valor: 10, devotion: 10 }],
+    ["Capture 2 Temples", "A", 60, { valor: 12 }],
+    ["Capture 4 Lv.1 Passes", "W", 90, { valor: 14 }],
+    ["Capture 2 Oracles", "A", 90, { valor: 10, devotion: 10 }],
+    ["Capture 1 Grand Bazaar", "A", 90, { valor: 10, mastery: 10 }],
+    ["Capture 2 Grand Bazaars", "W", 150, { valor: 12 }],
+    ["Capture 4 Lv.2 Passes", "W", 90, { valor: 16 }],
+    ["Capture 4 Lv.3 Passes", "W", 90, { valor: 12 }],
+    ["Capture 3 Pantheons", "A", 90, { valor: 14 }],
+    ["Capture 6 Lv.4 Passes", "W", 90, { valor: 16 }],
+    ["Capture the Ziggurat of Corruption", "W", 225, { valor: 10, devotion: 10 }],
+  ];
+  /* Shop: [id, name, amount per buy, cost, limit, note, unit for the totals list] */
+  const SHOP = [
+    ["skin", "Skin: Conquerors of the Abyss", 1, 50000, 1, "Town Hall skin.", "Town Hall skin"],
+    ["braceletChest", "Abyssal Bracelet Custom Chest", 1, 2000, 2, "Gives an Abyssal Bracelet.", "Abyssal Bracelet"],
+    ["braceletFrag", "Abyssal Bracelet Fragment", 1, 200, 10, "Used to unlock the Abyssal Bracelet.", "Abyssal Bracelet Fragments"],
+    ["chest1000", "Legendary Gear (Gen 2) Custom Chest", 1, 1000, 2, "Gives a Legendary Gear (Gen 2) piece. Bonuses are listed in the Forge.", "Legendary Gear (Gen 2) Chests"],
+    ["anima", "Anima Crystal", 100, 80, 20, "Needs Town Hall Lv.30.", "Anima Crystals"],
+    ["shard", "Legendary Spirit Shard", 1, 20, 50, "Ranks up a Legendary Hero (not Azula).", "Legendary Spirit Shards"],
+    ["badge", "Legendary Spirit Badge", 1, 20, 50, "Upgrades Legendary Hero skills.", "Legendary Spirit Badges"],
+    ["companion", "Companion Material Custom Chest", 10, 30, 50, "Each: 3 Sacred Fruit, 3 Sacred Dew or 1 Sacred Glyph.", "Companion Material Chests"],
+    ["gear", "Gear Material Custom Chest", 10, 20, 50, "Each: 100 Verdant Splinters or 1 Purified Essence.", "Gear Material Chests"],
+    ["ticket", "Migration Ticket", 1, 20, 10, "For the Migration event after the Chronicle ends.", "Migration Tickets"],
+    ["speed", "Speedup 60m", 10, 6, 100, "Any queue, 60 minutes each.", "h of speedups"],
+    ["res", "Lv.7 Custom Resource Chest", 1, 50, 100, "5M Food, Wood or Stone, or 2.5M Gold.", "Lv.7 Resource Chests"],
+  ];
+
+  const STORE = "arc-honor-shop";
+  let S = { view: "earn", lv: {}, chron: {}, dom: {}, other: 0, spent: 0, buy: {} };
+  try { const s = JSON.parse(localStorage.getItem(STORE) || "null"); if (s && typeof s === "object") S = Object.assign(S, s); } catch (e) {}
+  ["lv", "chron", "dom", "buy"].forEach(k => { if (!S[k] || typeof S[k] !== "object") S[k] = {}; });
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+
+  const levelOf = L => { const v = S.lv[L.key] || 0; let n = 0; while (n < L.goals.length && v >= L.goals[n]) n++; return n; };
+  const honorOf = L => L.honor.slice(0, levelOf(L)).reduce((a, b) => a + b, 0);
+  const lvl = {};
+  const domOk = r => Object.keys(r).every(k => (lvl[k] || 0) >= r[k]);
+  const domNeed = r => Object.keys(r).filter(k => (lvl[k] || 0) < r[k]).map(k => "Lv." + r[k] + " " + k[0].toUpperCase() + k.slice(1));
+
+  /* ---------- build earn view ---------- */
+  $("levels").innerHTML = LEVELS.map(L => `
+    <section class="card" style="--c:${L.color}">
+      <div class="ch"><div class="ct"><span class="dot"></span>${L.name}</div><div class="cv num" data-hv="${L.key}"></div></div>
+      <p class="cd">${L.what}</p>
+      <input class="field" data-lv="${L.key}" inputmode="decimal" placeholder="0" autocomplete="off">
+      <div class="lvl"><span data-lvn="${L.key}"></span><span data-next="${L.key}"></span></div>
+      <div class="prog"><i data-prog="${L.key}"></i></div>
+      <label class="rk"><span>Ranking</span><select data-rank="${L.key}">${RANKS.map((r, i) => `<option value="${i}">${r[0]}${r[1] ? " · " + r[1].toLocaleString("en-US") : ""}</option>`).join("")}</select></label>
+    </section>`).join("");
+
+  $("chronCard").style.setProperty("--c", "#C48CF0");
+  $("chronCard").innerHTML = `
+    <div class="ch"><div class="ct"><span class="dot"></span>Chronicle</div><div style="display:flex;gap:14px;align-items:center"><button type="button" class="link" data-all="chron">All</button><div class="cv num" id="chronHv"></div></div></div>
+    <p class="cd">Tick the chapters your world completes.</p>
+    <div class="checks">${CHRON.map((c, i) => `
+      <button type="button" class="chk" data-chron="${i}"><span class="box">${CHECK}</span>
+        <span class="tx"><span class="t1">${c[0]}</span><span class="t2">Chapter ${i + 1}</span></span><span class="hv num">${c[1]}</span></button>`).join("")}</div>`;
+
+  $("domCard").style.setProperty("--c", "#E8A33C");
+  $("domCard").innerHTML = `
+    <div class="ch"><div class="ct"><span class="dot"></span>Domination</div><div style="display:flex;gap:14px;align-items:center"><button type="button" class="link" data-all="dom">All</button><div class="cv num" id="domHv"></div></div></div>
+    <p class="cd">Tick the missions you expect to complete. A reward only counts once your achievement levels meet its requirements.</p>
+    <div class="checks">${DOM.map((d, i) => `
+      <button type="button" class="chk" data-dom="${i}"><span class="box">${CHECK}</span>
+        <span class="tx"><span class="t1">${d[0]}</span><span class="t2" data-req="${i}"></span></span><span class="hv num">${d[2]}</span></button>`).join("")}</div>`;
+
+  /* ---------- build shop ---------- */
+  $("shop").innerHTML = SHOP.map(([id, name, amt, cost, lim, note]) => `
+    <div class="item" data-item="${id}">
+      <div class="ih"><div><div class="iname">${name}</div><div class="iqty">×${amt.toLocaleString("en-US")} per buy</div></div><div class="icost num">${fmt(cost)}</div></div>
+      <div class="idesc">${note}</div>
+      <div class="step">
+        <button type="button" data-d="-1" aria-label="Fewer">−</button>
+        <input data-buy="${id}" inputmode="numeric" placeholder="0" autocomplete="off">
+        <button type="button" data-d="1" aria-label="More">+</button>
+      </div>
+      <div class="ifoot"><span>Limit ${lim} · <button type="button" class="link" data-max>Max</button></span><span data-line="${id}"></span></div>
+    </div>`).join("");
+
+  const SRC = [
+    { key: "chron", name: "Chronicle", color: "#C48CF0" },
+    { key: "valor", name: "Valor", color: "#E07A5F" },
+    { key: "devotion", name: "Devotion", color: "#5FD394" },
+    { key: "mastery", name: "Mastery", color: "#5A9FE6" },
+    { key: "dom", name: "Domination", color: "#E8A33C" },
+    { key: "rank", name: "Rankings", color: "#F0D25A" },
+    { key: "other", name: "Other", color: "#B4BCC8" },
+  ];
+
+  function render() {
+    const src = {};
+    LEVELS.forEach(L => {
+      const n = levelOf(L); lvl[L.key] = n; src[L.key] = honorOf(L);
+      const v = S.lv[L.key] || 0;
+      document.querySelector(`[data-hv="${L.key}"]`).textContent = fmt(src[L.key]);
+      document.querySelector(`[data-lvn="${L.key}"]`).innerHTML = n ? `<b>Lv.${n}</b> of 25` : "No level yet";
+      const nx = document.querySelector(`[data-next="${L.key}"]`), pr = document.querySelector(`[data-prog="${L.key}"]`);
+      if (n < 25) {
+        const lo = n ? L.goals[n - 1] : 0, hi = L.goals[n];
+        nx.innerHTML = `Lv.${n + 1} at <b>${short(hi)}</b> · +${L.honor[n]}`;
+        pr.style.width = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)) + "%";
+      } else { nx.innerHTML = "<b>Max level</b>"; pr.style.width = "100%"; }
+      const inp = document.querySelector(`[data-lv="${L.key}"]`);
+      if (document.activeElement !== inp) inp.value = v ? fmt(v) : "";
+    });
+
+    if (!S.rank || typeof S.rank !== "object") S.rank = {};
+    src.rank = 0;
+    LEVELS.forEach(L => { const i = S.rank[L.key] || 0; src.rank += RANKS[i][1]; document.querySelector(`[data-rank="${L.key}"]`).value = i; });
+    src.chron = 0;
+    CHRON.forEach((c, i) => { const on = !!S.chron[i]; if (on) src.chron += c[1]; document.querySelector(`[data-chron="${i}"]`).classList.toggle("on", on); });
+    $("chronHv").textContent = fmt(src.chron);
+
+    src.dom = 0;
+    DOM.forEach((d, i) => {
+      const on = !!S.dom[i], ok = domOk(d[3]), el = document.querySelector(`[data-dom="${i}"]`), rq = document.querySelector(`[data-req="${i}"]`);
+      if (on && ok) src.dom += d[2];
+      el.classList.toggle("on", on); el.classList.toggle("locked", on && !ok);
+      const need = domNeed(d[3]);
+      const tag = `<span class="tag">${d[1] === "A" ? "Alliance" : "World"}</span>`;
+      const reqTxt = Object.keys(d[3]).map(k => "Lv." + d[3][k] + " " + k[0].toUpperCase() + k.slice(1)).join(", ");
+      rq.className = "t2" + (on && need.length ? " warn" : "");
+      rq.innerHTML = tag + (on && need.length ? "Needs " + need.join(", ") : reqTxt ? "Requires " + reqTxt : "No requirement");
+    });
+    $("domHv").textContent = fmt(src.dom);
+
+    src.other = S.other || 0;
+    ["other", "spent"].forEach(k => { const el = $(k); if (document.activeElement !== el) el.value = S[k] ? fmt(S[k]) : ""; });
+
+    const earned = SRC.reduce((a, s) => a + src[s.key], 0);
+    const avail = Math.max(0, earned - (S.spent || 0));
+    let plan = 0;
+    const got = [];
+    SHOP.forEach(([id, name, amt, cost, lim, , unit]) => {
+      const q = Math.min(lim, Math.max(0, S.buy[id] || 0));
+      plan += q * cost;
+      const item = document.querySelector(`[data-item="${id}"]`), inp = document.querySelector(`[data-buy="${id}"]`);
+      item.classList.toggle("has", q > 0);
+      if (document.activeElement !== inp) inp.value = q || "";
+      item.querySelector('[data-d="-1"]').disabled = q <= 0;
+      item.querySelector('[data-d="1"]').disabled = q >= lim;
+      document.querySelector(`[data-line="${id}"]`).innerHTML = q ? `<b class="num">${fmt(q * cost)}</b> honor` : "";
+      if (q) got.push(`${fmt(q * amt)} ${unit}`);
+    });
+    const left = avail - plan;
+
+    $("avail").innerHTML = fmt(avail) + (S.spent ? `<small>of ${fmt(earned)}</small>` : "");
+    $("plan").textContent = fmt(plan);
+    $("left").textContent = (left < 0 ? "−" : "") + fmt(Math.abs(left));
+    $("left").className = "num " + (left < 0 ? "bad" : plan ? "good" : "");
+    $("bar").innerHTML = earned ? SRC.filter(s => src[s.key]).map(s => `<i style="--c:${s.color};flex-grow:${src[s.key]}"></i>`).join("") : "";
+    $("legend").innerHTML = SRC.map(s => `<span style="--c:${s.color}"><span class="dot"></span>${s.name} <b class="num">${fmt(src[s.key])}</b></span>`).join("");
+    $("got").innerHTML = got.length ? got.map(g => `<span>${g}</span>`).join("") : `<span class="none">Nothing planned yet.</span>`;
+
+    document.querySelectorAll("[data-view]").forEach(b => { const on = b.dataset.view === S.view; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+    $("vEarn").hidden = S.view !== "earn"; $("vSpend").hidden = S.view !== "spend";
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", e => {
+    const v = e.target.closest("[data-view]"); if (v) { S.view = v.dataset.view; save(); render(); return; }
+    const c = e.target.closest("[data-chron]"); if (c) { const i = c.dataset.chron; S.chron[i] = !S.chron[i]; save(); render(); return; }
+    const d = e.target.closest("[data-dom]"); if (d) { const i = d.dataset.dom; S.dom[i] = !S.dom[i]; save(); render(); return; }
+    const a = e.target.closest("[data-all]");
+    if (a) { const k = a.dataset.all, list = k === "chron" ? CHRON : DOM, all = list.every((_, i) => S[k][i]); list.forEach((_, i) => S[k][i] = !all); save(); render(); return; }
+    const it = e.target.closest("[data-item]");
+    if (it && e.target.closest("button")) {
+      const id = it.dataset.item, row = SHOP.find(r => r[0] === id), b = e.target.closest("button");
+      const q = S.buy[id] || 0;
+      if (b.hasAttribute("data-max")) {
+        const avail = Math.max(0, totalEarned() - (S.spent || 0)), other = planCost() - q * row[3];
+        S.buy[id] = Math.max(0, Math.min(row[4], Math.floor((avail - other) / row[3])));
+      } else S.buy[id] = Math.max(0, Math.min(row[4], q + Number(b.dataset.d)));
+      save(); render();
+    }
+  });
+  document.addEventListener("change", e => { if (e.target.dataset.rank) { S.rank = S.rank || {}; S.rank[e.target.dataset.rank] = Number(e.target.value); save(); render(); } });
+  document.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.rank) { S.rank = S.rank || {}; S.rank[t.dataset.rank] = Number(t.value); }
+    else if (t.dataset.lv) S.lv[t.dataset.lv] = parse(t.value);
+    else if (t.dataset.buy) { const row = SHOP.find(r => r[0] === t.dataset.buy); S.buy[row[0]] = Math.min(row[4], parse(t.value)); }
+    else if (t.id === "other" || t.id === "spent") S[t.id] = parse(t.value);
+    else return;
+    save(); render();
+  });
+  document.addEventListener("focusout", e => { if (e.target.matches("input")) render(); });
+  $("clearShop").onclick = () => { S.buy = {}; save(); render(); };
+  $("clearAll").onclick = () => { S = { view: S.view, lv: {}, rank: {}, chron: {}, dom: {}, other: 0, spent: 0, buy: {} }; save(); render(); };
+
+  function totalEarned() {
+    let t = 0; LEVELS.forEach(L => { t += honorOf(L); });
+    CHRON.forEach((c, i) => { if (S.chron[i]) t += c[1]; });
+    DOM.forEach((d, i) => { if (S.dom[i] && domOk(d[3])) t += d[2]; });
+    LEVELS.forEach(L => { t += RANKS[(S.rank || {})[L.key] || 0][1]; });
+    return t + (S.other || 0);
+  }
+  function planCost() { return SHOP.reduce((a, r) => a + Math.min(r[4], S.buy[r[0]] || 0) * r[3], 0); }
+
+  render();
+})();
+</script>
+</body>
+</html>
