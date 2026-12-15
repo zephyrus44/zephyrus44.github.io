@@ -69,6 +69,9 @@
   .lvl b { color: var(--text); font-weight: 600; }
   .prog { height: 4px; border-radius: 99px; background: var(--raise); margin-top: 7px; overflow: hidden; }
   .rk { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mut); }
+  .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .tier { height: 38px; max-width: 150px; padding: 0 28px 0 10px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--raise) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238B93A1' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; outline: none; }
+  .tier:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .rk select { height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--rail) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238B93A1' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; outline: none; }
   .rk select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .prog i { display: block; height: 100%; background: var(--c); border-radius: 99px; transition: width .3s var(--ease); }
@@ -300,8 +303,14 @@
   $("levels").innerHTML = LEVELS.map(L => `
     <section class="card" style="--c:${L.color}">
       <div class="ch"><div class="ct"><span class="dot"></span>${L.name}</div><div class="cv num" data-hv="${L.key}"></div></div>
-      <p class="cd">${L.what}</p>
-      <input class="field" data-lv="${L.key}" inputmode="decimal" placeholder="0" autocomplete="off">
+      <p class="cd">${L.what}, or pick the level you'll reach</p>
+      <div class="pick">
+        <input class="field" data-lv="${L.key}" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="${L.what}">
+        <select class="tier" data-tier="${L.key}" aria-label="${L.name} level">
+          <option value="0">Pick a level</option>
+          ${L.goals.map((g, i) => `<option value="${i + 1}">Lv.${i + 1} · ${short(g)}</option>`).join("")}
+        </select>
+      </div>
       <div class="lvl"><span data-lvn="${L.key}"></span><span data-next="${L.key}"></span></div>
       <div class="prog"><i data-prog="${L.key}"></i></div>
       <label class="rk"><span>Ranking</span><select data-rank="${L.key}">${RANKS.map((r, i) => `<option value="${i}">${r[0]}${r[1] ? " · " + r[1].toLocaleString("en-US") : ""}</option>`).join("")}</select></label>
@@ -359,6 +368,7 @@
         nx.innerHTML = `Lv.${n + 1} at <b>${short(hi)}</b> · +${L.honor[n]}`;
         pr.style.width = Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)) + "%";
       } else { nx.innerHTML = "<b>Max level</b>"; pr.style.width = "100%"; }
+      document.querySelector(`[data-tier="${L.key}"]`).value = n;
       const inp = document.querySelector(`[data-lv="${L.key}"]`);
       if (document.activeElement !== inp) inp.value = v ? fmt(v) : "";
     });
@@ -440,7 +450,9 @@
       save(); render();
     }
   });
-  document.addEventListener("change", e => { if (e.target.dataset.rank) { S.rank = S.rank || {}; S.rank[e.target.dataset.rank] = Number(e.target.value); save(); render(); } });
+  document.addEventListener("change", e => {
+    if (e.target.dataset.tier) { const L = LEVELS.find(x => x.key === e.target.dataset.tier), n = Number(e.target.value); S.lv[L.key] = n ? L.goals[n - 1] : 0; save(); render(); return; }
+    if (e.target.dataset.rank) { S.rank = S.rank || {}; S.rank[e.target.dataset.rank] = Number(e.target.value); save(); render(); } });
   /* Put commas in plain numbers while typing, keeping the cursor in place. Shorthand like 17.9m is left alone. */
   const liveCommas = el => {
     const v = el.value;
