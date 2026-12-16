@@ -90,6 +90,16 @@ window.ARC_TOOLS = [
     aliases: ["speedup"],
   },
   {
+    id: "honor-shop",
+    name: "Honor Shop",
+    group: "calculators",
+    blurb: "Add up the honor you can earn in Glowworm's Ruse, then plan what to buy in the Honor Shop.",
+    accent: "#E8A33C",
+    icon: "medal",
+    page: "tools/honor-shop/",
+    aliases: ["honor"],
+  },
+  {
     id: "discord-formatter",
     name: "Discord Formatter",
     group: "discord",
@@ -110,5 +120,6 @@ window.ARC_ICONS = {
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
   hourglass: '<path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3v2.5c0 2.6 4.5 4 4.5 6.5s-4.5 3.9-4.5 6.5V21M16.5 3v2.5c0 2.6-4.5 4-4.5 6.5s4.5 3.9 4.5 6.5V21"/>',
   cycle: '<path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5V9H15"/>',
+  medal: '<path d="M8 2.5l2.5 6M16 2.5l-2.5 6"/><circle cx="12" cy="14.5" r="6"/><path d="M12 11.6l.9 1.9 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
 };
