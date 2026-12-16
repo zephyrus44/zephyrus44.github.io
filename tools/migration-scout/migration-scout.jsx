@@ -83,7 +83,7 @@ const eventStart = (n, offset = 0) =>
    every 14 days. A pair starts at the first event on or after the day its
    heroes unlock on that world, and runs at least 3 times before the next.
    Canonical copy lives in /data/hero-pairs.json; this is the offline fallback. */
-const EVENT_LEN = 5;
+const HERO_EVENT_DAYS = 5;
 const CYCLE_MS = 14 * DAY;
 const EVENT_ANCHOR = Date.UTC(2026, 10, 16); // Mon Nov 16, 2026
 const MIN_RUNS = 3;
@@ -191,10 +191,11 @@ const pairStarts = (s) => {
   return out;
 };
 
-// The pair a world is running at time t: the live event if one is on,
-// otherwise the next one. Returns null before the world's first event.
-const heroPairAt = (s, t) => {
-  const evStart = eventOnOrAfter(s, Math.max(t - (EVENT_LEN - 1) * DAY, launchOf(s)));
+// The hero pair a world runs across the window [from, to): the hero event
+// overlapping that window if there is one, otherwise the next event after it.
+// Returns null before the world's first hero event.
+const heroPairFor = (s, from, to) => {
+  const evStart = eventOnOrAfter(s, Math.max(from - (HERO_EVENT_DAYS - 1) * DAY, launchOf(s)));
   const starts = pairStarts(s);
   let idx = -1;
   for (let i = 0; i < starts.length; i++) if (starts[i] <= evStart) idx = i;
@@ -202,8 +203,11 @@ const heroPairAt = (s, t) => {
   return {
     pair: PAIRS[idx],
     evStart,
-    evEnd: evStart + (EVENT_LEN - 1) * DAY, // last day, inclusive
-    live: t >= evStart && t < evStart + EVENT_LEN * DAY,
+    evEnd: evStart + (HERO_EVENT_DAYS - 1) * DAY, // last day, inclusive
+    overlaps: evStart < to,
+    // past the newest released pair this is a guess: that pair keeps running
+    // until the game adds the next one
+    last: idx === PAIRS.length - 1,
   };
 };
 
@@ -1132,11 +1136,13 @@ export default function MigrationScout() {
     return { launch, age, group, list, state: "ok" };
   }, [server, validServer, start, eventN, offset, dataTick]);
 
-  // Hero pair this world is running right now: the live event if one is on,
-  // otherwise the next. Keyed to today, not to the selected migration event.
+  // Hero pair this world runs over the selected migration window — the pair
+  // you'd actually land on, not whatever is running today.
   const heroes = useMemo(
-    () => (validServer && result?.state === "ok" ? heroPairAt(server, Date.now()) : null),
-    [server, validServer, result?.state, dataTick, heroTick]
+    () => (validServer && result?.state === "ok"
+      ? heroPairFor(server, start, start + EVENT_LENGTH)
+      : null),
+    [server, validServer, result?.state, start, dataTick, heroTick]
   );
 
   const filtered =
@@ -1612,7 +1618,9 @@ export default function MigrationScout() {
               {heroes && (
                 <div className="ms-heroes">
                   <div className="ms-heroes-hd">
-                    <span className="k">{heroes.live ? "Hero events live now" : "Next hero events"}</span>
+                    <span className="k">
+                      {heroes.overlaps ? "Hero events during this migration" : "Next hero events after it"}
+                    </span>
                     <span className="ms-heroes-when">
                       {fmtHeroRange(heroes.evStart, heroes.evEnd)}
                     </span>
