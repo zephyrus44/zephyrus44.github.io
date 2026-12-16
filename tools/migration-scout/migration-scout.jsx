@@ -78,12 +78,151 @@ const eventStart = (n, offset = 0) =>
   : isKnownEvent(n) ? KNOWN_EVENTS[n - 1]
   : KNOWN_EVENTS[LAST_KNOWN - 1] + (n - LAST_KNOWN) * EVENT_CYCLE + offset * DAY;
 
+/* ---------------- TGL / Wheel of Fate hero pairs ----------------
+   Both events run 5 days, Mon–Fri, on the same Mondays on every world,
+   every 14 days. A pair starts at the first event on or after the day its
+   heroes unlock on that world, and runs at least 3 times before the next.
+   Canonical copy lives in /data/hero-pairs.json; this is the offline fallback. */
+const EVENT_LEN = 5;
+const CYCLE_MS = 14 * DAY;
+const EVENT_ANCHOR = Date.UTC(2026, 10, 16); // Mon Nov 16, 2026
+const MIN_RUNS = 3;
+
+const EMBED_PAIRS = [
+  { wheel: "Iroh", tgl: "Aang", el: "fire", unlock: 1 },
+  { wheel: "King Bumi", tgl: "Amon", el: "earth", unlock: 46 },
+  { wheel: "Painted Lady Katara", tgl: "Yangchen", el: "water", unlock: 84 },
+  { wheel: "Lin Beifong", tgl: "Roku", el: "earth", unlock: 126 },
+  { wheel: "Fire Nation Aang", tgl: "Kuruk", el: "air", unlock: 168 },
+  { wheel: "Avatar Hunter Zuko", tgl: "Zaheer", el: "fire", unlock: 210 },
+  { wheel: "Wolf Warrior Sokka", tgl: "Kuvira", el: "water", unlock: 252, release: Date.UTC(2025, 10, 26) },
+  { wheel: "Mako", tgl: "Jinora", el: "fire", unlock: 294, release: Date.UTC(2026, 0, 1) },
+  { wheel: "Lady Beifong Toph", tgl: "Desna and Eska", el: "earth", unlock: 336, release: Date.UTC(2026, 1, 4) },
+  { wheel: "Ozai", tgl: "Opal", el: "fire", unlock: 378, release: Date.UTC(2026, 3, 1) },
+  { wheel: "Disguised Equalist Korra", tgl: "Bolin", el: "water", unlock: 420, release: Date.UTC(2026, 3, 29) },
+  { wheel: "Jetsun", tgl: "Ty Lee", el: "air", unlock: 462, release: Date.UTC(2026, 5, 24) },
+  { wheel: "Sapphire Fire Katara", tgl: "Mad King Bumi", el: "earth", unlock: 504, release: Date.UTC(2026, 6, 22) },
+  { wheel: "Rangi", tgl: "Kelsang", el: "air", unlock: 546, release: Date.UTC(2026, 8, 16) },
+  { wheel: "Yun", tgl: "Varrick", el: "water", unlock: 588, release: Date.UTC(2026, 9, 28) },
+  { wheel: "Asami Sato", tgl: "Tenzin", el: "air", unlock: 630, release: Date.UTC(2026, 10, 25) },
+];
+const EMBED_HEROES = {
+  "Iroh": { el: "fire", roles: ["Garrison"] },
+  "Aang": { el: "air", roles: ["Lead", "Versatile"] },
+  "King Bumi": { el: "earth", roles: ["Garrison"] },
+  "Amon": { el: "water", roles: ["Siege"] },
+  "Painted Lady Katara": { el: "water", roles: ["Garrison"] },
+  "Yangchen": { el: "air", roles: ["Lead", "Versatile"] },
+  "Lin Beifong": { el: "earth", roles: ["Garrison"] },
+  "Roku": { el: "fire", roles: ["Lead", "Versatile"] },
+  "Fire Nation Aang": { el: "air", roles: ["Siege"] },
+  "Kuruk": { el: "water", roles: ["Lead", "Hunt"] },
+  "Avatar Hunter Zuko": { el: "fire", roles: ["Siege"] },
+  "Zaheer": { el: "air", roles: ["Siege"] },
+  "Wolf Warrior Sokka": { el: "water", roles: ["Hunt"] },
+  "Kuvira": { el: "earth", roles: ["Lead", "Siege"] },
+  "Mako": { el: "fire", roles: ["Hunt"] },
+  "Jinora": { el: "air", roles: ["Versatile"] },
+  "Lady Beifong Toph": { el: "earth", roles: ["Siege"] },
+  "Desna and Eska": { el: "water", roles: ["Versatile"] },
+  "Ozai": { el: "fire", roles: ["Lead", "Siege"] },
+  "Opal": { el: "air", roles: ["Versatile"] },
+  "Disguised Equalist Korra": { el: "water", roles: ["Lead", "Siege"] },
+  "Bolin": { el: "earth", roles: ["Garrison"] },
+  "Jetsun": { el: "air", roles: ["Lead", "Versatile"] },
+  "Ty Lee": { el: "fire", roles: ["Hunt"] },
+  "Sapphire Fire Katara": { el: "water", roles: ["Siege"] },
+  "Mad King Bumi": { el: "earth", roles: ["Lead", "Hunt"] },
+  "Kelsang": { el: "air", roles: ["Hunt"] },
+  "Rangi": { el: "fire", roles: ["Siege"] },
+  "Yun": { el: "earth", roles: ["Versatile"] },
+  "Varrick": { el: "water", roles: ["Hunt"] },
+  "Tenzin": { el: "air", roles: ["Siege"] },
+  "Asami Sato": { el: "fire", roles: ["Lead", "Versatile"] },
+};
+
+// Swapped for the live file by loadHeroPairs() when it resolves.
+let PAIRS = EMBED_PAIRS;
+let HEROES = EMBED_HEROES;
+
+async function loadHeroPairs() {
+  try {
+    const r = await fetch("/data/hero-pairs.json", { cache: "no-store" });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.pairs) || !j.pairs.length || !j.heroes) return false;
+    const utc = (s) => { const [y, m, d] = String(s).split("-").map(Number); return Date.UTC(y, m - 1, d); };
+    PAIRS = j.pairs.map((p) => ({
+      wheel: p.wheel, tgl: p.tgl, el: p.el, unlock: Number(p.unlock),
+      ...(p.release ? { release: utc(p.release) } : {}),
+    }));
+    HEROES = j.heroes;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+const EL_INFO = {
+  fire:  { c: "#E0715A", name: "Fire" },
+  water: { c: "#4FA3D1", name: "Water" },
+  earth: { c: "#7FB069", name: "Earth" },
+  air:   { c: "#E8C468", name: "Air" },
+};
+const heroSlug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const heroInfo = (n) => HEROES[n] || { el: "air", roles: [] };
+const heroColor = (n) => (EL_INFO[heroInfo(n).el] || EL_INFO.air).c;
+const HERO_IMG = "/tools/hero-cycle/heroes/";
+
+// Events land on the same Mondays everywhere; first one on or after t.
+const sharedOnOrAfter = (t) =>
+  EVENT_ANCHOR + Math.ceil((t - EVENT_ANCHOR) / CYCLE_MS) * CYCLE_MS;
+const eventOnOrAfter = (s, t) => sharedOnOrAfter(Math.max(t, launchOf(s)));
+
+// A pair starts at the first event on or after its heroes unlock on this world,
+// but never before the previous pair has had MIN_RUNS runs.
+const pairStarts = (s) => {
+  const out = [];
+  PAIRS.forEach((p, i) => {
+    let start = eventOnOrAfter(s, Math.max(launchOf(s) + (p.unlock - 1) * DAY, p.release || -Infinity));
+    if (i > 0) start = Math.max(start, out[i - 1] + MIN_RUNS * CYCLE_MS);
+    out.push(start);
+  });
+  return out;
+};
+
+// The pair a world is running at time t: the live event if one is on,
+// otherwise the next one. Returns null before the world's first event.
+const heroPairAt = (s, t) => {
+  const evStart = eventOnOrAfter(s, Math.max(t - (EVENT_LEN - 1) * DAY, launchOf(s)));
+  const starts = pairStarts(s);
+  let idx = -1;
+  for (let i = 0; i < starts.length; i++) if (starts[i] <= evStart) idx = i;
+  if (idx < 0) return null;
+  return {
+    pair: PAIRS[idx],
+    evStart,
+    evEnd: evStart + (EVENT_LEN - 1) * DAY, // last day, inclusive
+    live: t >= evStart && t < evStart + EVENT_LEN * DAY,
+  };
+};
+
 // SvS brackets: consecutive blocks of 4 anchored so 1097 opens a bracket
 // (1097–1100, 1101–1104, … 1997–2000, …)
 const svsPos = (s) => ((((s - 1097) % 4) + 4) % 4) + 1;
 const svsBracket = (s) => {
   const first = s - (svsPos(s) - 1);
   return [first, first + 1, first + 2, first + 3];
+};
+
+// "Mon, Dec 14 – Fri, Dec 18", with the year only when it isn't this one
+const fmtHeroDay = (t) =>
+  new Date(t).toLocaleDateString("en-US", {
+    timeZone: "UTC", weekday: "short", month: "short", day: "numeric",
+  });
+const fmtHeroRange = (a, b) => {
+  const y = new Date(b).getUTCFullYear();
+  return `${fmtHeroDay(a)} – ${fmtHeroDay(b)}${y !== new Date().getUTCFullYear() ? ", " + y : ""} UTC`;
 };
 
 const fmtDate = (t) =>
@@ -168,6 +307,40 @@ function useWorldDays() {
   }, []);
   return tick;
 }
+
+/* Same idea for the hero pair schedule in /data/hero-pairs.json. */
+let heroPairsPromise = null;
+function useHeroPairs() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    heroPairsPromise = heroPairsPromise || loadHeroPairs();
+    heroPairsPromise.then((changed) => { if (alive && changed) setTick((t) => t + 1); });
+    return () => { alive = false; };
+  }, []);
+  return tick;
+}
+
+// Portrait + name + element for one hero on one of the two events.
+const HeroSlot = ({ label, name }) => {
+  const c = heroColor(name);
+  const el = EL_INFO[heroInfo(name).el] || EL_INFO.air;
+  return (
+    <div className="ms-hero">
+      <span className="ms-hero-pt" style={{ boxShadow: `0 0 0 2px ${c}` }}>
+        <img src={HERO_IMG + heroSlug(name) + ".webp"} alt="" width="48" height="48" loading="lazy"
+          onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      </span>
+      <div className="ms-hero-txt">
+        <div className="k">{label}</div>
+        <div className="ms-hero-name">{name}</div>
+        <div className="ms-hero-el" style={{ color: c }}>
+          <span className="ms-dot" style={{ background: c }} />{el.name}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 /* ── Migration tickets ─────────────────────────────────────────────────
  * Tickets needed go by a player's highest power ever reached (table from
@@ -826,6 +999,7 @@ function TicketCalc({ world, people, setPeople }) {
 
 export default function MigrationScout() {
   const dataTick = useWorldDays();
+  const heroTick = useHeroPairs();
   const vanguard = useVanguard();
   // Default event = live event if one is running, otherwise the next one
   const defaultEvent = useMemo(() => {
@@ -957,6 +1131,13 @@ export default function MigrationScout() {
     }
     return { launch, age, group, list, state: "ok" };
   }, [server, validServer, start, eventN, offset, dataTick]);
+
+  // Hero pair this world is running right now: the live event if one is on,
+  // otherwise the next. Keyed to today, not to the selected migration event.
+  const heroes = useMemo(
+    () => (validServer && result?.state === "ok" ? heroPairAt(server, Date.now()) : null),
+    [server, validServer, result?.state, dataTick, heroTick]
+  );
 
   const filtered =
     result?.list?.filter((r) => posFilter === 0 || r.pos === posFilter) ?? [];
@@ -1098,6 +1279,21 @@ export default function MigrationScout() {
     .ms-link { color: var(--arc-accent, #7EA0FF); text-decoration: none; font-weight: 500; }
     .ms-link:hover { text-decoration: underline; }
     .ms-link:focus-visible { outline: 2px solid var(--arc-accent, #7EA0FF); outline-offset: 2px; border-radius: 3px; }
+    .ms-heroes { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--arc-line, #232934); }
+    .ms-heroes-hd { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .ms-heroes-hd .k { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--arc-mut, #8B93A1); font-weight: 600; }
+    .ms-heroes-when { font-size: 12.5px; color: var(--arc-mut, #8B93A1); }
+    .ms-heroes-row { display: flex; gap: 28px; flex-wrap: wrap; }
+    .ms-hero { display: flex; align-items: center; gap: 11px; }
+    .ms-hero-pt { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex: none;
+      background: var(--arc-line, #232934); display: block; }
+    .ms-hero-pt img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.12); }
+    .ms-hero-txt .k { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--arc-mut, #8B93A1); }
+    .ms-hero-name { font-size: 15px; font-weight: 600; margin-top: 2px; }
+    .ms-hero-el { font-size: 12px; margin-top: 1px; }
+    @media (max-width: 440px) { .ms-heroes-row { gap: 16px; } .ms-hero-name { font-size: 14px; } }
     .ms-more { font-size: 13.5px; color: var(--arc-mut, #8B93A1); margin-top: 18px;
       padding-top: 16px; border-top: 1px solid var(--arc-line, #232934); }
     .ms-note { color: var(--arc-mut, #8B93A1); font-size: 13px; line-height: 1.65; max-width: 72ch; margin-top: 28px; }
@@ -1413,6 +1609,20 @@ export default function MigrationScout() {
                   </div>
                 </div>
               </div>
+              {heroes && (
+                <div className="ms-heroes">
+                  <div className="ms-heroes-hd">
+                    <span className="k">{heroes.live ? "Hero events live now" : "Next hero events"}</span>
+                    <span className="ms-heroes-when">
+                      {fmtHeroRange(heroes.evStart, heroes.evEnd)}
+                    </span>
+                  </div>
+                  <div className="ms-heroes-row">
+                    <HeroSlot label="Wheel of Fate" name={heroes.pair.wheel} />
+                    <HeroSlot label="The Greatest Leader" name={heroes.pair.tgl} />
+                  </div>
+                </div>
+              )}
               <div className="ms-more">
                 For more info on world {server}, check{" "}
                 <a

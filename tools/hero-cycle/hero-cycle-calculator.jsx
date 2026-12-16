@@ -59,7 +59,7 @@ const eventNumber = (server, ev) =>
 // has been released. Sources: the game's update notes and Deng's Den hero roster.
 // Pairs with split: false are confirmed as a pair, but which hero is on
 // which event isn't known yet.
-const PAIRS = [
+let PAIRS = [
   { wheel: "Iroh",                     tgl: "Aang",           el: "fire",  unlock: 1   },
   { wheel: "King Bumi",                tgl: "Amon",           el: "earth", unlock: 46  },
   { wheel: "Painted Lady Katara",      tgl: "Yangchen",       el: "water", unlock: 84  },
@@ -79,7 +79,7 @@ const PAIRS = [
 ];
 
 // Each hero's element and what they're used for. "Lead" = has a leader skill.
-const HEROES = {
+let HEROES = {
   "Iroh":                     { el: "fire",  roles: ["Garrison"] },
   "Aang":                     { el: "air",   roles: ["Lead", "Versatile"] },
   "King Bumi":                { el: "earth", roles: ["Garrison"] },
@@ -121,6 +121,38 @@ const ROLE_INFO = {
   Hunt: "Skulls, dark spirits",
   Gathering: "Gathering",
 };
+/* The pairs and roster above are the offline fallback; the canonical copy lives
+ * in /data/hero-pairs.json, shared with Migration Scout, so a newly released
+ * pair only has to be added in one place. */
+async function loadHeroPairs() {
+  try {
+    const r = await fetch("/data/hero-pairs.json", { cache: "no-store" });
+    if (!r.ok) return false;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.pairs) || !j.pairs.length || !j.heroes) return false;
+    const utc = (s) => { const [y, m, d] = String(s).split("-").map(Number); return Date.UTC(y, m - 1, d); };
+    PAIRS = j.pairs.map((p) => ({
+      wheel: p.wheel, tgl: p.tgl, el: p.el, unlock: Number(p.unlock),
+      ...(p.release ? { release: utc(p.release) } : {}),
+    }));
+    HEROES = j.heroes;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+let heroPairsPromise = null;
+function useHeroPairs() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    heroPairsPromise = heroPairsPromise || loadHeroPairs();
+    heroPairsPromise.then((changed) => { if (alive && changed) setTick((t) => t + 1); });
+    return () => { alive = false; };
+  }, []);
+  return tick;
+}
+
 const NO_PORTRAIT = new Set();
 const IMG_BASE = "tools/hero-cycle/heroes/";
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -254,8 +286,9 @@ const eventsFrom = (server, ev, n) => {
 
 
 
-// Every TGL / Wheel of Fate hero, with its event and partner
-const HERO_LIST = PAIRS.flatMap((p, i) => [
+// Every TGL / Wheel of Fate hero, with its event and partner.
+// Built on demand, since PAIRS is replaced once /data/hero-pairs.json loads.
+const heroList = () => PAIRS.flatMap((p, i) => [
   { name: p.tgl, event: "TGL", partner: p.wheel, partnerEvent: "Wheel of Fate", pairIdx: i },
   { name: p.wheel, event: "Wheel of Fate", partner: p.tgl, partnerEvent: "TGL", pairIdx: i },
 ]);
@@ -320,7 +353,7 @@ const HeroSearch = ({ onPick, initial }) => {
   const [hi, setHi] = useState(0);
   const norm = (x) => x.toLowerCase().replace(/[^a-z]/g, "");
   const nq = norm(q);
-  const matches = HERO_LIST
+  const matches = heroList()
     .filter((h) => !nq || norm(h.name).includes(nq) ||
       h.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q.toLowerCase().trim())))
     .sort((a, b) => (norm(a.name).startsWith(nq) ? 0 : 1) - (norm(b.name).startsWith(nq) ? 0 : 1))
@@ -361,6 +394,7 @@ const HeroSearch = ({ onPick, initial }) => {
 };
 
 export default function HeroCycleCalculator() {
+  useHeroPairs();
   const todayISO = new Date().toISOString().slice(0, 10);
   // Remember the last server between visits (browser storage can be unavailable)
   const [serverStr, setServerStr] = useState(() => {
@@ -383,7 +417,7 @@ export default function HeroCycleCalculator() {
   useEffect(() => { try { localStorage.setItem("hc-mode", mode); } catch {} }, [mode]);
   const [hero, setHero] = useState(() => {
     const u = urlParam("hero");
-    return (u && HERO_LIST.find((h) => slug(h.name) === u)) || null;
+    return (u && heroList().find((h) => slug(h.name) === u)) || null;
   });
   useShareParams(mode === "hero"
     ? { hero: hero ? slug(hero.name) : "", date: dateStr !== todayISO ? dateStr : "" }

@@ -1,0 +1,319 @@
+{
+ "note": "The Greatest Leader / Wheel of Fate hero pairs. unlock = world age in days the pair needs; release = the update that added it (UTC). A world gets a pair once it is both old enough and the pair has been released. Each event runs 5 days Mon-Fri, every 14 days, and each pair runs at least 3 times before the next begins.",
+ "event_anchor": "2026-11-16",
+ "cycle_days": 14,
+ "event_days": 5,
+ "min_runs": 3,
+ "pairs": [
+  {
+   "wheel": "Iroh",
+   "tgl": "Aang",
+   "el": "fire",
+   "unlock": 1
+  },
+  {
+   "wheel": "King Bumi",
+   "tgl": "Amon",
+   "el": "earth",
+   "unlock": 46
+  },
+  {
+   "wheel": "Painted Lady Katara",
+   "tgl": "Yangchen",
+   "el": "water",
+   "unlock": 84
+  },
+  {
+   "wheel": "Lin Beifong",
+   "tgl": "Roku",
+   "el": "earth",
+   "unlock": 126
+  },
+  {
+   "wheel": "Fire Nation Aang",
+   "tgl": "Kuruk",
+   "el": "air",
+   "unlock": 168
+  },
+  {
+   "wheel": "Avatar Hunter Zuko",
+   "tgl": "Zaheer",
+   "el": "fire",
+   "unlock": 210
+  },
+  {
+   "wheel": "Wolf Warrior Sokka",
+   "tgl": "Kuvira",
+   "el": "water",
+   "unlock": 252,
+   "release": "2025-11-26"
+  },
+  {
+   "wheel": "Mako",
+   "tgl": "Jinora",
+   "el": "fire",
+   "unlock": 294,
+   "release": "2026-01-01"
+  },
+  {
+   "wheel": "Lady Beifong Toph",
+   "tgl": "Desna and Eska",
+   "el": "earth",
+   "unlock": 336,
+   "release": "2026-02-04"
+  },
+  {
+   "wheel": "Ozai",
+   "tgl": "Opal",
+   "el": "fire",
+   "unlock": 378,
+   "release": "2026-04-01"
+  },
+  {
+   "wheel": "Disguised Equalist Korra",
+   "tgl": "Bolin",
+   "el": "water",
+   "unlock": 420,
+   "release": "2026-04-29"
+  },
+  {
+   "wheel": "Jetsun",
+   "tgl": "Ty Lee",
+   "el": "air",
+   "unlock": 462,
+   "release": "2026-06-24"
+  },
+  {
+   "wheel": "Sapphire Fire Katara",
+   "tgl": "Mad King Bumi",
+   "el": "earth",
+   "unlock": 504,
+   "release": "2026-07-22"
+  },
+  {
+   "wheel": "Rangi",
+   "tgl": "Kelsang",
+   "el": "air",
+   "unlock": 546,
+   "release": "2026-09-16"
+  },
+  {
+   "wheel": "Yun",
+   "tgl": "Varrick",
+   "el": "water",
+   "unlock": 588,
+   "release": "2026-10-28"
+  },
+  {
+   "wheel": "Asami Sato",
+   "tgl": "Tenzin",
+   "el": "air",
+   "unlock": 630,
+   "release": "2026-11-25"
+  }
+ ],
+ "heroes": {
+  "Iroh": {
+   "el": "fire",
+   "roles": [
+    "Garrison"
+   ]
+  },
+  "Aang": {
+   "el": "air",
+   "roles": [
+    "Lead",
+    "Versatile"
+   ]
+  },
+  "King Bumi": {
+   "el": "earth",
+   "roles": [
+    "Garrison"
+   ]
+  },
+  "Amon": {
+   "el": "water",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Painted Lady Katara": {
+   "el": "water",
+   "roles": [
+    "Garrison"
+   ]
+  },
+  "Yangchen": {
+   "el": "air",
+   "roles": [
+    "Lead",
+    "Versatile"
+   ]
+  },
+  "Lin Beifong": {
+   "el": "earth",
+   "roles": [
+    "Garrison"
+   ]
+  },
+  "Roku": {
+   "el": "fire",
+   "roles": [
+    "Lead",
+    "Versatile"
+   ]
+  },
+  "Fire Nation Aang": {
+   "el": "air",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Kuruk": {
+   "el": "water",
+   "roles": [
+    "Lead",
+    "Hunt"
+   ]
+  },
+  "Avatar Hunter Zuko": {
+   "el": "fire",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Zaheer": {
+   "el": "air",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Wolf Warrior Sokka": {
+   "el": "water",
+   "roles": [
+    "Hunt"
+   ]
+  },
+  "Kuvira": {
+   "el": "earth",
+   "roles": [
+    "Lead",
+    "Siege"
+   ]
+  },
+  "Mako": {
+   "el": "fire",
+   "roles": [
+    "Hunt"
+   ]
+  },
+  "Jinora": {
+   "el": "air",
+   "roles": [
+    "Versatile"
+   ]
+  },
+  "Lady Beifong Toph": {
+   "el": "earth",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Desna and Eska": {
+   "el": "water",
+   "roles": [
+    "Versatile"
+   ]
+  },
+  "Ozai": {
+   "el": "fire",
+   "roles": [
+    "Lead",
+    "Siege"
+   ]
+  },
+  "Opal": {
+   "el": "air",
+   "roles": [
+    "Versatile"
+   ]
+  },
+  "Disguised Equalist Korra": {
+   "el": "water",
+   "roles": [
+    "Lead",
+    "Siege"
+   ]
+  },
+  "Bolin": {
+   "el": "earth",
+   "roles": [
+    "Garrison"
+   ]
+  },
+  "Jetsun": {
+   "el": "air",
+   "roles": [
+    "Lead",
+    "Versatile"
+   ]
+  },
+  "Ty Lee": {
+   "el": "fire",
+   "roles": [
+    "Hunt"
+   ]
+  },
+  "Sapphire Fire Katara": {
+   "el": "water",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Mad King Bumi": {
+   "el": "earth",
+   "roles": [
+    "Lead",
+    "Hunt"
+   ]
+  },
+  "Kelsang": {
+   "el": "air",
+   "roles": [
+    "Hunt"
+   ]
+  },
+  "Rangi": {
+   "el": "fire",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Yun": {
+   "el": "earth",
+   "roles": [
+    "Versatile"
+   ]
+  },
+  "Varrick": {
+   "el": "water",
+   "roles": [
+    "Hunt"
+   ]
+  },
+  "Tenzin": {
+   "el": "air",
+   "roles": [
+    "Siege"
+   ]
+  },
+  "Asami Sato": {
+   "el": "fire",
+   "roles": [
+    "Lead",
+    "Versatile"
+   ]
+  }
+ }
+}
