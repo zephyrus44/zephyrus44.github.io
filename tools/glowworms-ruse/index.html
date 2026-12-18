@@ -889,7 +889,9 @@ function totals(){const o={}; S.alliances.forEach(a=>o[a.id]={n:0,s:0}); for(con
    alliance already holds. Posts don't add to the cost. (Checked in-game: 13 held -> 130K/260K, 14 -> 140K/280K.) */
 const RC_AP=10000, RC_LS=20000;
 const rcRed=a=>Math.min(100,Math.max(0,+((a&&a.rcr)||0)))/100;
-const rcNext=(n,a)=>{const k=1-rcRed(a), r=v=>Math.round(v*k/1e4)*1e4; return {ap:r(RC_AP*n),ls:r(RC_LS*n)};};
+/* The Alliance Facility Cost Reduction buff (alliance research) cuts this; the AP cost rounds up to the next 10K and
+   Lightstone is always double (checked: 18 held at 20% -> 150K/300K, 17 held -> 140K/280K). */
+const rcNext=(n,a)=>{const ap=RC_AP*Math.ceil(n*(1-rcRed(a))-1e-9); return {ap,ls:ap*RC_LS/RC_AP};};
 const isPost=id=>/_Base$/.test(typeOf(id))&&items[id]&&items[id].kind!=="g";
 const rcHeld=(al,skip)=>Object.keys(S.owner).filter(k=>k!==skip&&S.owner[k]===al&&items[k]&&!isPost(k)).length;
 const kfmt=v=>v>=1e6?(+(v/1e6).toFixed(2))+"M":v>=1e3?(+(v/1e3).toFixed(1))+"K":String(v);
@@ -904,7 +906,7 @@ function renderAlliances(){
       <input id="an_${a.id}" value="${esc(a.name)}" aria-label="Alliance name">
       <div class="pts">${tot[a.id].n}<small>${S.shapes.some(x=>x.type==="hold"&&x.al===a.id)?"⌂ ":""}${tot[a.id].s} key sites</small></div>
       <div class="bar"><i style="width:${tot[a.id].n/max*100}%;background:${a.color}"></i></div>
-      <div class="rc">${(()=>{const m=rcHeld(a.id), c=rcNext(m,a); return `<span>Next restore <b>${kfmt(c.ap)}</b> AP · <b>${kfmt(c.ls)}</b> Lightstone</span><span>${m} Stronghold${m===1?"":"s"} &amp; Passes held</span><label class="rcr" title="Territory cost reduction from alliance research">Research reduction <input type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${a.rcr||""}" placeholder="0" aria-label="Restoration cost reduction from alliance research, percent">%</label>`;})()}</div>`;
+      <div class="rc">${(()=>{const m=rcHeld(a.id), c=rcNext(m,a); return `<span>Next restore <b>${kfmt(c.ap)}</b> AP · <b>${kfmt(c.ls)}</b> Lightstone</span><span>${m} Stronghold${m===1?"":"s"} &amp; Passes held</span><label class="rcr" title="Alliance Facility Cost Reduction, from the Alliance Buff list">Facility cost reduction <input type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${a.rcr||""}" placeholder="0" aria-label="Alliance Facility Cost Reduction, percent">%</label>`;})()}</div>`;
     d.onclick=e=>{if(e.target.tagName==="INPUT"||e.target.classList.contains("dot"))return; S.active=a.id; if(typeof S.dcol==="string"&&S.dcol.startsWith("al:")) S.dcol=null; save(); renderAlliances(); renderGoals(); updateModebar(); if(S.mode==="draw") renderTools();};
     d.querySelector(".dot").onclick=e=>{e.stopPropagation(); pickerFor=pickerFor===a.id?null:a.id; S.active=a.id; renderAlliances();};
     const inp=d.querySelector("input"); inp.onfocus=()=>{if(S.active!==a.id){S.active=a.id;save();box.querySelectorAll(".al").forEach(x=>x.classList.remove("on"));d.classList.add("on");}};
