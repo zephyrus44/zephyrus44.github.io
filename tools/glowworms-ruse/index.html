@@ -97,6 +97,8 @@ h2{font-size:11px;font-weight:600;margin:0;text-transform:uppercase;letter-spaci
 .al .bar i{display:block;height:100%}
 .al .rc{grid-column:2/4;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .al .rc b{color:var(--fg);font-weight:600}
+.al .rcr{display:inline-flex;align-items:center;gap:4px;flex-basis:100%;cursor:default}
+.al .rcr input{width:52px;padding:2px 6px;font:inherit;font-size:11.5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font-weight:400}
 .swatches{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;padding:6px 0 2px}
 .swatches button{aspect-ratio:1;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .swatches button[aria-pressed="true"]{border-color:var(--fg)}
@@ -754,9 +756,9 @@ function infoHTML(id){const it=items[id], t=TY[typeOf(id)], I=INFO[t.id]||{}, a=
   h+=`<div class="iown">${a?`<i style="background:${a.color}"></i>${esc(a.name)}`:"Unclaimed"}</div>`;
   if(I.sp) h+=`<div class="isec">Special buff</div>`+I.sp.map(([k,v])=>v.startsWith("+")?row(k,v):`<div class="inote"><b>${k}</b> · ${v}</div>`).join("");
   else if(t.zone!=="GT"&&!/_Base$/.test(t.id)) h+=`<div class="isec">Special buff</div><div class="inote">Not recorded yet</div>`;
-  {const who=a||alById(S.active), n=who?rcHeld(who.id,id):0, c=rcNext(n);
+  {const who=a||alById(S.active), n=who?rcHeld(who.id,id):0, c=rcNext(n,who);
    h+=`<div class="isec">Restoration cost <small>(10K AP · 20K Lightstone per Stronghold or Pass held; Posts don't count)</small></div>`+
-     row(who?`${esc(who.name)} · ${n} held`:"Alliance holding none",`${kfmt(c.ap)} AP · ${kfmt(c.ls)} LS`);}
+     row(who?`${esc(who.name)} · ${n} held${who.rcr?` · −${who.rcr}%`:""}`:"Alliance holding none",`${kfmt(c.ap)} AP · ${kfmt(c.ls)} LS`);}
   h+=`<div class="isec">Territory buff <small>(same on every structure)</small></div><div class="iterr">ATK <b>+5%</b> · Gathering <b>+10%</b> · March <b>+5%</b></div>`;
   if(I.fc){const f=I.fc; h+=`<div class="isec">First capture rewards</div><div class="ifc"><span><small>Gems</small> ${f.g.toLocaleString()}</span><span><small>Darkstone</small> ${f.d.toLocaleString()}</span><span><small>Speedup</small> ${f.t} ×${f.tq}</span><span><small>Food, wood, stone</small> ${f.r} ×${f.rq}</span></div>`;}
   else h+=`<div class="isec">First capture rewards</div><div class="inote">Not recorded yet</div>`;
@@ -886,7 +888,8 @@ function totals(){const o={}; S.alliances.forEach(a=>o[a.id]={n:0,s:0}); for(con
 /* Restoring costs 10K Alliance Points and 20K Alliance Lightstone for every Stronghold or Pass the
    alliance already holds. Posts don't add to the cost. (Checked in-game: 13 held -> 130K/260K, 14 -> 140K/280K.) */
 const RC_AP=10000, RC_LS=20000;
-const rcNext=n=>({ap:RC_AP*n,ls:RC_LS*n});
+const rcRed=a=>Math.min(100,Math.max(0,+((a&&a.rcr)||0)))/100;
+const rcNext=(n,a)=>{const k=1-rcRed(a), r=v=>Math.round(v*k/1e4)*1e4; return {ap:r(RC_AP*n),ls:r(RC_LS*n)};};
 const isPost=id=>/_Base$/.test(typeOf(id))&&items[id]&&items[id].kind!=="g";
 const rcHeld=(al,skip)=>Object.keys(S.owner).filter(k=>k!==skip&&S.owner[k]===al&&items[k]&&!isPost(k)).length;
 const kfmt=v=>v>=1e6?(+(v/1e6).toFixed(2))+"M":v>=1e3?(+(v/1e3).toFixed(1))+"K":String(v);
@@ -901,11 +904,13 @@ function renderAlliances(){
       <input id="an_${a.id}" value="${esc(a.name)}" aria-label="Alliance name">
       <div class="pts">${tot[a.id].n}<small>${S.shapes.some(x=>x.type==="hold"&&x.al===a.id)?"⌂ ":""}${tot[a.id].s} key sites</small></div>
       <div class="bar"><i style="width:${tot[a.id].n/max*100}%;background:${a.color}"></i></div>
-      <div class="rc">${(()=>{const m=rcHeld(a.id), c=rcNext(m); return `<span>Next restore <b>${kfmt(c.ap)}</b> AP · <b>${kfmt(c.ls)}</b> Lightstone</span><span>${m} Stronghold${m===1?"":"s"} &amp; Passes held</span>`;})()}</div>`;
+      <div class="rc">${(()=>{const m=rcHeld(a.id), c=rcNext(m,a); return `<span>Next restore <b>${kfmt(c.ap)}</b> AP · <b>${kfmt(c.ls)}</b> Lightstone</span><span>${m} Stronghold${m===1?"":"s"} &amp; Passes held</span><label class="rcr" title="Territory cost reduction from alliance research">Research reduction <input type="number" inputmode="decimal" min="0" max="100" step="0.5" value="${a.rcr||""}" placeholder="0" aria-label="Restoration cost reduction from alliance research, percent">%</label>`;})()}</div>`;
     d.onclick=e=>{if(e.target.tagName==="INPUT"||e.target.classList.contains("dot"))return; S.active=a.id; if(typeof S.dcol==="string"&&S.dcol.startsWith("al:")) S.dcol=null; save(); renderAlliances(); renderGoals(); updateModebar(); if(S.mode==="draw") renderTools();};
     d.querySelector(".dot").onclick=e=>{e.stopPropagation(); pickerFor=pickerFor===a.id?null:a.id; S.active=a.id; renderAlliances();};
     const inp=d.querySelector("input"); inp.onfocus=()=>{if(S.active!==a.id){S.active=a.id;save();box.querySelectorAll(".al").forEach(x=>x.classList.remove("on"));d.classList.add("on");}};
     inp.oninput=()=>{a.name=inp.value; save(); updateModebar(); paintShapes();};
+    const rr=d.querySelector(".rcr input"); rr.onclick=e=>e.stopPropagation();
+    rr.onchange=()=>{const v=parseFloat(rr.value); if(v>0) a.rcr=Math.min(100,v); else delete a.rcr; save(); renderAlliances();};
     box.appendChild(d);
     if(pickerFor===a.id){const sw=document.createElement("div"); sw.className="swatches";
       PALETTE.forEach(c=>{const b=document.createElement("button"); b.style.background=c; b.setAttribute("aria-pressed",String(c===a.color)); b.setAttribute("aria-label",c);
