@@ -95,6 +95,8 @@ h2{font-size:11px;font-weight:600;margin:0;text-transform:uppercase;letter-spaci
 .al .pts small{display:block;color:var(--muted);font-size:11px}
 .al .bar{grid-column:2/4;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
 .al .bar i{display:block;height:100%}
+.al .rc{grid-column:2/4;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.al .rc b{color:var(--fg);font-weight:600}
 .swatches{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;padding:6px 0 2px}
 .swatches button{aspect-ratio:1;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
 .swatches button[aria-pressed="true"]{border-color:var(--fg)}
@@ -752,6 +754,10 @@ function infoHTML(id){const it=items[id], t=TY[typeOf(id)], I=INFO[t.id]||{}, a=
   h+=`<div class="iown">${a?`<i style="background:${a.color}"></i>${esc(a.name)}`:"Unclaimed"}</div>`;
   if(I.sp) h+=`<div class="isec">Special buff</div>`+I.sp.map(([k,v])=>v.startsWith("+")?row(k,v):`<div class="inote"><b>${k}</b> · ${v}</div>`).join("");
   else if(t.zone!=="GT"&&!/_Base$/.test(t.id)) h+=`<div class="isec">Special buff</div><div class="inote">Not recorded yet</div>`;
+  {const held=al=>Object.keys(S.owner).filter(k=>S.owner[k]===al&&items[k]).length;
+   const who=a||alById(S.active), n=who?held(who.id)-(a?1:0):0, c=rcNext(Math.max(0,n));
+   h+=`<div class="isec">Restoration cost <small>(+10K AP · +20K Lightstone per territory held)</small></div>`+
+     (who?row(`${esc(who.name)} holding ${Math.max(0,n)}`,`${kfmt(c.ap)} AP · ${kfmt(c.ls)} LS`):row("Alliance holding 0",`${kfmt(c.ap)} AP · ${kfmt(c.ls)} LS`));}
   h+=`<div class="isec">Territory buff <small>(same on every structure)</small></div><div class="iterr">ATK <b>+5%</b> · Gathering <b>+10%</b> · March <b>+5%</b></div>`;
   if(I.fc){const f=I.fc; h+=`<div class="isec">First capture rewards</div><div class="ifc"><span><small>Gems</small> ${f.g.toLocaleString()}</span><span><small>Darkstone</small> ${f.d.toLocaleString()}</span><span><small>Speedup</small> ${f.t} ×${f.tq}</span><span><small>Food, wood, stone</small> ${f.r} ×${f.rq}</span></div>`;}
   else h+=`<div class="isec">First capture rewards</div><div class="inote">Not recorded yet</div>`;
@@ -878,6 +884,12 @@ $("evReset").onclick=()=>setEvStart(null);
 
 /* ---------- alliances ---------- */
 function totals(){const o={}; S.alliances.forEach(a=>o[a.id]={n:0,s:0}); for(const id in S.owner){const a=o[S.owner[id]]; if(!a||!items[id]) continue; a.n++; const r=TY[typeOf(id)].r; if(r>12||items[id].kind==="g") a.s++;} return o;}
+/* Restoring a Stronghold costs alliance resources that grow with what the alliance already holds:
+   +10K Alliance Points and +20K Alliance Lightstone for every territory owned. */
+const RC_AP=10000, RC_LS=20000;
+const rcNext=n=>({ap:RC_AP*(n+1),ls:RC_LS*(n+1)});
+const rcAll=n=>({ap:RC_AP*n*(n+1)/2,ls:RC_LS*n*(n+1)/2});
+const kfmt=v=>v>=1e6?(+(v/1e6).toFixed(2))+"M":v>=1e3?(+(v/1e3).toFixed(1))+"K":String(v);
 let pickerFor=null, confirmReset=false;
 function renderAlliances(){
   const box=$("alList"), tot=totals(); box.innerHTML="";
@@ -888,7 +900,8 @@ function renderAlliances(){
     d.innerHTML=`<button class="dot" style="background:${a.color}" aria-label="Change color"></button>
       <input id="an_${a.id}" value="${esc(a.name)}" aria-label="Alliance name">
       <div class="pts">${tot[a.id].n}<small>${S.shapes.some(x=>x.type==="hold"&&x.al===a.id)?"⌂ ":""}${tot[a.id].s} key sites</small></div>
-      <div class="bar"><i style="width:${tot[a.id].n/max*100}%;background:${a.color}"></i></div>`;
+      <div class="bar"><i style="width:${tot[a.id].n/max*100}%;background:${a.color}"></i></div>
+      <div class="rc"><span>Next restore <b>${kfmt(rcNext(tot[a.id].n).ap)}</b> AP · <b>${kfmt(rcNext(tot[a.id].n).ls)}</b> Lightstone</span>${tot[a.id].n?`<span>All ${tot[a.id].n} held: ${kfmt(rcAll(tot[a.id].n).ap)} AP · ${kfmt(rcAll(tot[a.id].n).ls)} LS</span>`:""}</div>`;
     d.onclick=e=>{if(e.target.tagName==="INPUT"||e.target.classList.contains("dot"))return; S.active=a.id; if(typeof S.dcol==="string"&&S.dcol.startsWith("al:")) S.dcol=null; save(); renderAlliances(); renderGoals(); updateModebar(); if(S.mode==="draw") renderTools();};
     d.querySelector(".dot").onclick=e=>{e.stopPropagation(); pickerFor=pickerFor===a.id?null:a.id; S.active=a.id; renderAlliances();};
     const inp=d.querySelector("input"); inp.onfocus=()=>{if(S.active!==a.id){S.active=a.id;save();box.querySelectorAll(".al").forEach(x=>x.classList.remove("on"));d.classList.add("on");}};
