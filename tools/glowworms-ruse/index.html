@@ -754,10 +754,10 @@ function infoHTML(id){const it=items[id], t=TY[typeOf(id)], I=INFO[t.id]||{}, a=
   h+=`<div class="iown">${a?`<i style="background:${a.color}"></i>${esc(a.name)}`:"Unclaimed"}</div>`;
   if(I.sp) h+=`<div class="isec">Special buff</div>`+I.sp.map(([k,v])=>v.startsWith("+")?row(k,v):`<div class="inote"><b>${k}</b> · ${v}</div>`).join("");
   else if(t.zone!=="GT"&&!/_Base$/.test(t.id)) h+=`<div class="isec">Special buff</div><div class="inote">Not recorded yet</div>`;
-  {const who=a||alById(S.active), n=who?rcHeld(who.id,id):0, c=rcCost(n);
-   h+=`<div class="isec">Restoration cost <small>(set by territories held)</small></div>`+
-     row(who?`${esc(who.name)} · ${n} held`:"Alliance holding none",`${c.est?"~":""}${kfmt(c.ap)} AP · ${c.est?"~":""}${kfmt(c.ls)} LS`)+
-     (c.est?`<div class="inote">Estimate: costs are only confirmed for 22–40 territories held</div>`:"");}
+  {const who=a||alById(S.active), c=rcCost((who?rcHeld(who.id,id):0)+1);
+   h+=`<div class="isec">Restoration cost <small>(rises with each territory an alliance restores)</small></div>`+
+     row(`${who?esc(who.name)+" · ":""}${ord(c.n)} restore`,`${c.est?"~":""}${kfmt(c.ap)} AP · ${c.est?"~":""}${kfmt(c.ls)} LS`)+
+     (c.est?`<div class="inote">Estimate: the game's cost table only goes to the 50th restore</div>`:"");}
   h+=`<div class="isec">Territory buff <small>(same on every structure)</small></div><div class="iterr">ATK <b>+5%</b> · Gathering <b>+10%</b> · March <b>+5%</b></div>`;
   if(I.fc){const f=I.fc; h+=`<div class="isec">First capture rewards</div><div class="ifc"><span><small>Gems</small> ${f.g.toLocaleString()}</span><span><small>Darkstone</small> ${f.d.toLocaleString()}</span><span><small>Speedup</small> ${f.t} ×${f.tq}</span><span><small>Food, wood, stone</small> ${f.r} ×${f.rq}</span></div>`;}
   else h+=`<div class="isec">First capture rewards</div><div class="inote">Not recorded yet</div>`;
@@ -884,11 +884,14 @@ $("evReset").onclick=()=>setEvStart(null);
 
 /* ---------- alliances ---------- */
 function totals(){const o={}; S.alliances.forEach(a=>o[a.id]={n:0,s:0}); for(const id in S.owner){const a=o[S.owner[id]]; if(!a||!items[id]) continue; a.n++; const r=TY[typeOf(id)].r; if(r>12||items[id].kind==="g") a.s++;} return o;}
-/* Restoring a captured structure costs Alliance Points (and twice as much Lightstone), set by how many
-   territories the alliance already holds. Posts, Passes and Strongholds all count; the type being restored
-   and alliance research don't matter. Matched against in-game costs for 22–40 territories held. */
-function rcCost(n){const ap=n<=30?5000*n-40000:n<=34?110000+10000*(n-30):150000+25000*(n-34);
-  return {ap:Math.max(0,ap),ls:Math.max(0,ap)*2,est:n<22||n>40};}
+/* Restoring a captured territory costs Lightstone (and half as much in Alliance Points), set by which number
+   restore it is for the alliance: the Nth territory restored. Posts, Passes and Strongholds all count; the type
+   and alliance research don't matter. Lightstone per restore: 1st–19th +5K steps from 10K, 20th–29th +10K from
+   110K, 30th–34th +20K from 220K, 35th–40th +50K from 350K, 41st–50th +100K from 700K (game table up to 50th). */
+function rcCost(N){N=Math.max(1,N);
+  const ls=N<20?5000+5000*N:N<30?110000+10000*(N-20):N<35?220000+20000*(N-30):N<41?350000+50000*(N-35):700000+100000*(N-41);
+  return {ls,ap:ls/2,n:N,est:N>50};}
+const ord=n=>n+(n%100>=11&&n%100<=13?"th":["th","st","nd","rd"][n%10]||"th");
 const kfmt=v=>v>=1e6?(+(v/1e6).toFixed(2))+"M":v>=1e3?(+(v/1e3).toFixed(1))+"K":String(v);
 const rcHeld=(al,skip)=>Object.keys(S.owner).filter(k=>k!==skip&&S.owner[k]===al&&items[k]).length;
 let pickerFor=null, confirmReset=false;
@@ -902,7 +905,7 @@ function renderAlliances(){
       <input id="an_${a.id}" value="${esc(a.name)}" aria-label="Alliance name">
       <div class="pts">${tot[a.id].n}<small>${S.shapes.some(x=>x.type==="hold"&&x.al===a.id)?"⌂ ":""}${tot[a.id].s} key sites</small></div>
       <div class="bar"><i style="width:${tot[a.id].n/max*100}%;background:${a.color}"></i></div>
-      <div class="rc">${(()=>{const c=rcCost(tot[a.id].n); return `<span>Next restore <b>${c.est?"~":""}${kfmt(c.ap)}</b> AP · <b>${c.est?"~":""}${kfmt(c.ls)}</b> Lightstone</span>`;})()}</div>`;
+      <div class="rc">${(()=>{const c=rcCost(tot[a.id].n+1); return `<span>Next restore (${ord(c.n)}) <b>${c.est?"~":""}${kfmt(c.ap)}</b> AP · <b>${c.est?"~":""}${kfmt(c.ls)}</b> Lightstone</span>`;})()}</div>`;
     d.onclick=e=>{if(e.target.tagName==="INPUT"||e.target.classList.contains("dot"))return; S.active=a.id; if(typeof S.dcol==="string"&&S.dcol.startsWith("al:")) S.dcol=null; save(); renderAlliances(); renderGoals(); updateModebar(); if(S.mode==="draw") renderTools();};
     d.querySelector(".dot").onclick=e=>{e.stopPropagation(); pickerFor=pickerFor===a.id?null:a.id; S.active=a.id; renderAlliances();};
     const inp=d.querySelector("input"); inp.onfocus=()=>{if(S.active!==a.id){S.active=a.id;save();box.querySelectorAll(".al").forEach(x=>x.classList.remove("on"));d.classList.add("on");}};
