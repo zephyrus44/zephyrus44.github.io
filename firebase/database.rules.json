@@ -93,6 +93,11 @@
             },
             "$other": {
               ".validate": false
+            },
+            "x": {
+              "$pl": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              }
             }
           }
         },
