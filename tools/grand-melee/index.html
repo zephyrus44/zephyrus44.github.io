@@ -151,6 +151,8 @@ svg#gm-svg{position:absolute;inset:0;width:100%;height:100%;display:block;user-s
 .dgrp .sep{width:1px;background:var(--line);margin:3px 2px}
 .dgrp .sw{width:20px;height:20px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
 .dgrp .sw[aria-pressed="true"]{outline:2px solid var(--fg);outline-offset:1px;background-clip:padding-box}
+.plbar{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--panel);border:1px solid var(--line-strong,var(--line));border-radius:12px;padding:6px 8px 6px 12px;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:calc(100% - 24px)}
+.plbar[hidden]{display:none}
 .dhint{width:100%;text-align:center;font-size:11.5px;color:var(--fg);pointer-events:none}
 .dhint span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
 .hud{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:10px;display:flex;flex-direction:column;gap:6px}
@@ -350,14 +352,15 @@ var I = {
   claim: '<path d="M5 20V4.5M5 5h11.5l-2.2 3.6 2.2 3.6H5"/>',
   arrow: '<path d="M4.5 19.5 18 6M10 6h8v8"/>',
   line: '<path d="M4.5 19.5 19.5 4.5"/>',
+  border: '<path d="M4 20v-6h6V9h5V4h5" stroke-width="2.6" stroke-linejoin="miter" stroke-linecap="square"/>',
   city: '<path d="' + G.city + '"/>', reinforce: '<path d="' + G.reinforce + '"/>', attack: '<path d="' + G.attack + '"/>',
   label: '<path d="M5.5 6.5V5h13v1.5M12 5v14M9.2 19h5.6"/>',
   circle: '<circle cx="12" cy="12" r="7.5"/>', rect: '<rect x="3.5" y="6.5" width="17" height="11" rx="1"/>', square: '<rect x="5.5" y="5.5" width="13" height="13" rx="1"/>',
   undo: '<path d="M9 7.5 4.5 12 9 16.5M5 12h9.5a5 5 0 0 1 0 10H12"/>', redo: '<path d="M15 7.5 19.5 12 15 16.5M19 12H9.5a5 5 0 0 0 0 10H12"/>'
 };
 function ico(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + '</svg>'; }
-var TOOLS = [['select','Select','V'],['claim','Claim','C'],'sep',['arrow','Arrow','A'],['city','City','M'],['reinforce','Reinforce','R'],['attack','Attack','X'],['label','Text','T'],'sep',['line','Line','L'],['circle','Circle','O'],['rect','Box','B'],['square','Square','S']];
-var TYPE_NAME = { arrow: 'Arrow', line: 'Line', city: 'Move city here', reinforce: 'Reinforce', attack: 'Attack', label: 'Text', circle: 'Circle', rect: 'Box', square: 'Square' };
+var TOOLS = [['select','Select','V'],['claim','Claim','C'],'sep',['arrow','Arrow','A'],['city','City','M'],['reinforce','Reinforce','R'],['attack','Attack','X'],['label','Text','T'],'sep',['line','Line','L'],['border','Border','E'],['circle','Circle','O'],['rect','Box','B'],['square','Square','S']];
+var TYPE_NAME = { arrow: 'Arrow', line: 'Line', border: 'Border', city: 'Move city here', reinforce: 'Reinforce', attack: 'Attack', label: 'Text', circle: 'Circle', rect: 'Box', square: 'Square' };
 
 /* ---------- state ---------- */
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -426,7 +429,7 @@ document.getElementById('app').innerHTML =
  '<div class="blstack"><div id="gm-sel"></div><div class="mapkey" id="gm-keywrap"><div class="key" id="gm-key"></div></div>' +
  '<div class="legend" id="gm-legend"><label><input type="checkbox" id="gm-keychk" checked> Key</label><label><input type="checkbox" id="gm-nums"> Territory labels</label><label><input type="checkbox" id="gm-bg"> Game map</label><input type="range" id="gm-bgop" min="15" max="100" value="70" aria-label="Game map opacity"><label><input type="checkbox" id="gm-ghost"> Previous phase</label></div></div>' +
  '<div class="hud"><button id="gm-zin" aria-label="Zoom in">+</button><button id="gm-zout" aria-label="Zoom out">−</button><button id="gm-fit" aria-label="Fit map" style="font-size:13px">⤢</button></div>' +
- '<div class="tip" id="gm-tip" hidden></div><div class="selbar" id="gm-selbar" hidden></div>' +
+ '<div class="plbar" id="gm-plbar" hidden></div><div class="tip" id="gm-tip" hidden></div><div class="selbar" id="gm-selbar" hidden></div>' +
 '</div><div class="munder" id="gm-under"></div></main></div><div id="gm-toast"></div>';
 
 var $ = function (id) { return document.getElementById(id); };
@@ -488,8 +491,73 @@ function boardSVG_classic(owners, nums) {
 }
 
 /* ---------- items ---------- */
-function ctrl(it) { return it.cx != null ? { x: it.cx, y: it.cy } : { x: (it.x + it.x2) / 2, y: (it.y + it.y2) / 2 }; }
-function arrowMid(it) { var c = ctrl(it); return { x: .25 * it.x + .5 * c.x + .25 * it.x2, y: .25 * it.y + .5 * c.y + .25 * it.y2 }; }
+/* lines and arrows can have points in between (it.mid = [[x, y], ...]); borders are a list of points (it.pts) */
+function pathPts(it) {
+  if (it.type === 'border') return it.pts || [];
+  if ((it.type === 'arrow' || it.type === 'line') && it.mid && it.mid.length) return [[it.x, it.y]].concat(it.mid, [[it.x2, it.y2]]);
+  return null;
+}
+function polyLen(p) { var l = 0; for (var i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; }
+function polyAt(p, t) {
+  var L = polyLen(p) * t;
+  for (var i = 1; i < p.length; i++) { var sl = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (L <= sl || i === p.length - 1) { var k = sl ? Math.min(1, L / sl) : 0; return { x: p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, y: p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k }; } L -= sl; }
+  return { x: p[0][0], y: p[0][1] };
+}
+function segDist(p, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / l2)) : 0; return Math.hypot(p.x - a[0] - dx * t, p.y - a[1] - dy * t); }
+function polyDist(pts, p) { var b = Infinity; for (var i = 1; i < pts.length; i++) b = Math.min(b, segDist(p, pts[i - 1], pts[i])); return pts.length === 1 ? Math.hypot(p.x - pts[0][0], p.y - pts[0][1]) : b; }
+function ctrl(it) {
+  if (it.mid && it.mid.length) { var q = it.mid[it.mid.length - 1]; return { x: q[0], y: q[1] }; }
+  return it.cx != null ? { x: it.cx, y: it.cy } : { x: (it.x + it.x2) / 2, y: (it.y + it.y2) / 2 };
+}
+function arrowMid(it) { var pp = pathPts(it); if (pp) return polyAt(pp, .5); var c = ctrl(it); return { x: .25 * it.x + .5 * c.x + .25 * it.x2, y: .25 * it.y + .5 * c.y + .25 * it.y2 }; }
+function pathD(it, bx, by) {
+  if (it.mid && it.mid.length) return 'M' + it.x + ' ' + it.y + it.mid.map(function (q) { return ' L' + q[0] + ' ' + q[1]; }).join('') + ' L' + bx + ' ' + by;
+  var c = ctrl(it); return 'M' + it.x + ' ' + it.y + ' Q' + c.x + ' ' + c.y + ' ' + bx + ' ' + by;
+}
+function borderSVG(it, selected, ghost) {
+  var p = it.pts || []; if (p.length < 2) return '';
+  var d = 'M' + p.map(function (q) { return q[0] + ' ' + q[1]; }).join(' L'), col = it.color || '#A855F7';
+  var dash = it.dash ? ' stroke-dasharray="' + S(8) + ' ' + S(6) + '"' : '', s = '';
+  if (selected) s += '<path d="' + d + '" fill="none" stroke="' + lookPal().sel + '" stroke-opacity=".5" stroke-width="' + S(12) + '" stroke-linejoin="round" stroke-linecap="round"/>';
+  s += '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="' + S(7) + '" stroke-linejoin="miter" stroke-linecap="square"' + dash + '/>';
+  s += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + S(4.5) + '" stroke-linejoin="miter" stroke-linecap="square"' + dash + (ghost ? ' stroke-opacity=".5"' : '') + '/>';
+  return s;
+}
+
+/* the network of territory edges, so a border can follow them from corner to corner */
+var EDGES = null;
+function edgeGraph() {
+  if (EDGES) return EDGES;
+  var nodes = {}, key = function (x, y) { return x + ',' + y; }, segs = [];
+  MAP.r.forEach(function (r) { var p = polyOf(r); for (var i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length]; nodes[key(a[0], a[1])] = a; segs.push([a, b]); } });
+  var list = Object.keys(nodes).map(function (k) { return nodes[k]; }), adj = {};
+  var link = function (a, b) { var ka = key(a[0], a[1]), kb = key(b[0], b[1]); if (ka === kb) return; var w = Math.hypot(a[0] - b[0], a[1] - b[1]); (adj[ka] = adj[ka] || {})[kb] = w; (adj[kb] = adj[kb] || {})[ka] = w; };
+  segs.forEach(function (sg) {
+    var a = sg[0], b = sg[1], on = list.filter(function (n) {
+      if (Math.abs(a[0] - b[0]) < .01) return Math.abs(n[0] - a[0]) < .01 && n[1] >= Math.min(a[1], b[1]) - .01 && n[1] <= Math.max(a[1], b[1]) + .01;
+      if (Math.abs(a[1] - b[1]) < .01) return Math.abs(n[1] - a[1]) < .01 && n[0] >= Math.min(a[0], b[0]) - .01 && n[0] <= Math.max(a[0], b[0]) + .01;
+      return n === a || n === b;
+    }).sort(function (m, n) { return (m[0] - n[0]) + (m[1] - n[1]); });
+    for (var i = 1; i < on.length; i++) link(on[i - 1], on[i]);
+  });
+  EDGES = { nodes: list, adj: adj, key: key };
+  return EDGES;
+}
+function nearNode(p) { var G2 = edgeGraph(), b = null, bd = Infinity; G2.nodes.forEach(function (n) { var d = Math.hypot(n[0] - p.x, n[1] - p.y); if (d < bd) { bd = d; b = n; } }); return b; }
+function routeEdges(a, b) {
+  var G2 = edgeGraph(), ka = G2.key(a[0], a[1]), kb = G2.key(b[0], b[1]); if (ka === kb) return [a];
+  var dist = {}, prev = {}, done = {}, Q = [ka]; dist[ka] = 0;
+  while (Q.length) {
+    var bi = 0; for (var i = 1; i < Q.length; i++) if (dist[Q[i]] < dist[Q[bi]]) bi = i;
+    var u = Q.splice(bi, 1)[0]; if (done[u]) continue; done[u] = 1; if (u === kb) break;
+    var nb = G2.adj[u] || {};
+    for (var v in nb) { var nd = dist[u] + nb[v]; if (dist[v] == null || nd < dist[v] - 1e-9) { dist[v] = nd; prev[v] = u; Q.push(v); } }
+  }
+  if (dist[kb] == null) return [a, b];
+  var out = [], k = kb; while (k) { var xy = k.split(',').map(Number); out.unshift(xy); k = prev[k]; }
+  return out;
+}
+function simplify(p) { var o = []; p.forEach(function (q) { var n = o.length; if (n && o[n - 1][0] === q[0] && o[n - 1][1] === q[1]) return; if (n >= 2) { var a = o[n - 2], b = o[n - 1]; if ((a[0] === b[0] && b[0] === q[0]) || (a[1] === b[1] && b[1] === q[1])) { o[n - 1] = q; if (o[n - 2][0] === q[0] && o[n - 2][1] === q[1]) o.pop(); return; } } o.push(q); }); return o; }
 function isLight(hex) { var n = parseInt(String(hex).slice(1), 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) > 170; }
 function lbl(x, y, text, size) {
   if (!text) return '';
@@ -505,7 +573,7 @@ function itemSVG_classic(it, selected, ghost) {
     if (tl < .01) { tx = it.x2 - it.x; ty = it.y2 - it.y; tl = Math.hypot(tx, ty) || 1; }
     tx /= tl; ty /= tl;
     var hl = isLine ? 0 : S(13), hw = S(10), bx = it.x2 - tx * hl * .8, by = it.y2 - ty * hl * .8;
-    var d = 'M' + it.x + ' ' + it.y + ' Q' + c.x + ' ' + c.y + ' ' + bx + ' ' + by;
+    var d = pathD(it, bx, by);
     var head = 'M' + it.x2 + ' ' + it.y2 + 'L' + (it.x2 - tx * hl - ty * hw / 2) + ' ' + (it.y2 - ty * hl + tx * hw / 2) + 'L' + (it.x2 - tx * hl + ty * hw / 2) + ' ' + (it.y2 - ty * hl - tx * hw / 2) + 'Z';
     var dash = it.dash ? ' stroke-dasharray="' + S(9) + ' ' + S(6) + '"' : '';
     s += '<path d="' + d + '" fill="none" stroke="transparent" stroke-width="' + S(16) + '" pointer-events="stroke"/>';
@@ -539,12 +607,9 @@ function itemSVG_classic(it, selected, ghost) {
   return s;
 }
 function handlesSVG(it) {
-  var hs = [];
-  if (it.type === 'arrow' || it.type === 'line') { var m = arrowMid(it); hs = [['start', it.x, it.y], ['end', it.x2, it.y2], ['bend', m.x, m.y]]; }
-  else if (it.type === 'circle') hs = [['radius', it.x + it.r, it.y]];
-  else if (it.type === 'rect' || it.type === 'square') hs = [['corner', it.x + it.w, it.y + it.h]];
+  var hs = handlePos(it);
   return hs.map(function (h) {
-    var b = h[0] === 'bend';
+    var b = h[0] === 'bend' || h[0][0] === 'm';
     return '<circle data-handle="' + h[0] + '" cx="' + h[1] + '" cy="' + h[2] + '" r="' + S(b ? 4.5 : 5.5) + '" fill="' + (b ? '#7ea0ff' : '#fff') + '" stroke="#111" stroke-width="' + S(1.5) + '"/>' +
       '<circle data-handle="' + h[0] + '" cx="' + h[1] + '" cy="' + h[2] + '" r="' + S(14) + '" fill="transparent"/>';
   }).join('');
@@ -697,12 +762,12 @@ function opsPill(it) {
   var text = it.type === 'label' ? (it.label || 'Text') : (it.label || (tm ? tm.name : '') || (ps.length ? ps[0].name + (ps.length > 1 ? ' +' + (ps.length - 1) : '') : ''));
   if (!text) return null;
   var big = it.type === 'label', fs = (big ? 12 : 10.5) * (big ? (it.size || 1) : 1), h = fs * 1.75;
-  var count = (it.label || tm) && ps.length ? ps.length : 0, dot = (it.type === 'arrow' || it.type === 'line') ? it.color : null;
+  var count = (it.label || tm) && ps.length ? ps.length : 0, dot = (it.type === 'arrow' || it.type === 'line' || it.type === 'border') ? it.color : null;
   var w = tw(text, fs, 600) + fs * 1.5 + (dot ? fs * .9 : 0) + (count ? h * .95 : 0) + (big ? fs * .4 : 0);
   var x, y;
   if (PIN[it.type]) { x = it.x + 17 * F; y = it.y - h * F / 2; }
   else if (big) { x = it.x - w * F / 2; y = it.y - h * F / 2; }
-  else if (it.type === 'arrow' || it.type === 'line') { var m = arrowMid(it); x = m.x + 8 * F; y = m.y - h * F - 2 * F; }
+  else if (it.type === 'arrow' || it.type === 'line' || it.type === 'border') { var m = arrowMid(it); x = m.x + 8 * F; y = m.y - h * F - 2 * F; }
   else if (it.type === 'circle') { x = it.x - it.r * .72; y = it.y - it.r * .72 - h * F - 3 * F; }
   else { x = it.x; y = it.y - h * F - 4 * F; }
   var g = { x: x, y: y, w: w * F, h: h * F, fs: fs * F, text: text, count: count, dot: dot, big: big };
@@ -719,7 +784,7 @@ function cmdChip(it) {
   var x, y;
   if (PIN[it.type]) { x = it.x + 9 * F; y = it.y - 12 * F - h * F; }
   else if (big) { x = it.x - w * F / 2; y = it.y - h * F / 2; }
-  else if (it.type === 'arrow' || it.type === 'line') { var c = ctrl(it); var m = it.cx != null ? c : arrowMid(it); x = m.x + 10 * F; y = m.y - h * F - 2 * F; }
+  else if (it.type === 'arrow' || it.type === 'line' || it.type === 'border') { var c = ctrl(it); var m = it.cx != null && !it.mid ? c : arrowMid(it); x = m.x + 10 * F; y = m.y - h * F - 2 * F; }
   else if (it.type === 'circle') { x = it.x - w * F / 2; y = it.y - it.r * .78 - h * F - 6 * F; }
   else { x = it.x; y = it.y - h * F - 6 * F; }
   var g = { x: x, y: y, w: w * F, h: h * F, fs: fs * F, iw: iw * F, text: text, ps: ps, icon: icon, big: big };
@@ -758,6 +823,7 @@ function drawCmdChip(g, kind, col, sel) {
 }
 
 function itemSVG(it, selected, ghost) {
+  if (it.type === 'border') { var bs = borderSVG(it, selected, ghost); if (!ghost && st.look !== 'classic') { var gb = st.look === 'cmd' ? cmdChip(it) : opsPill(it); if (gb) bs += st.look === 'cmd' ? drawCmdChip(gb, it.type, it.color, false) : drawOpsPill(gb, false); } return bs; }
   if (st.look === 'classic') return itemSVG_classic(it, selected, ghost);
   var cmd = st.look === 'cmd', L = lookPal(), col = it.color || '#ffffff', s = '';
   var dash;
@@ -767,7 +833,7 @@ function itemSVG(it, selected, ghost) {
     tx /= tl; ty /= tl;
     var hl = isLine ? 0 : (cmd ? 9 : 10) * F, hw = (cmd ? 11 : 8) * F;
     var bx = it.x2 - tx * hl * (cmd ? .5 : .65), by = it.y2 - ty * hl * (cmd ? .5 : .65);
-    var d = 'M' + it.x + ' ' + it.y + ' Q' + c.x + ' ' + c.y + ' ' + bx + ' ' + by;
+    var d = pathD(it, bx, by);
     if (cmd) {
       dash = it.dash ? ' stroke-dasharray="' + S(3) + ' ' + S(4) + '"' : '';
       s += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-opacity=".32" stroke-width="' + S(5) + '" stroke-linecap="round"/>';
@@ -842,6 +908,7 @@ function keyIcon(kind, color) {
   function g(k, cx, cy, sz, ink) { return '<path transform="translate(' + (cx - sz / 2) + ' ' + (cy - sz / 2) + ') scale(' + (sz / 24) + ')" d="' + (G[k] || G.note) + '" fill="none" stroke="' + ink + '" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'; }
   if (PIN[kind]) return cmd ? o + '<rect x="2.5" y="5" width="17" height="12" rx="2.5" fill="' + c + '"/>' + g(kind, 11, 11, 9, '#fff') + e
     : o + '<circle cx="11" cy="11" r="8" fill="' + c + '" stroke="#0E1116" stroke-width="1.5"/>' + g(kind, 11, 11, 10, '#fff') + e;
+  if (kind === 'border') return o + '<path d="M3 18v-5h6V8h5V4h5" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="4.2" stroke-linejoin="miter"/><path d="M3 18v-5h6V8h5V4h5" fill="none" stroke="' + (color || '#A855F7') + '" stroke-width="2.6" stroke-linejoin="miter"/>' + e;
   if (kind === 'arrow' || kind === 'dash') {
     var da = kind === 'dash' ? (cmd ? ' stroke-dasharray="2 2.5"' : ' stroke-dasharray="3.5 2.5"') : '';
     return cmd ? o + '<path d="M3 17 L15 7" stroke="' + c + '" stroke-width="1.6"' + da + '/><path d="M19.5 3.5 L12.6 5.4 L16.6 9.5Z" fill="' + c + '"/>' + (kind === 'arrow' ? '<path d="M-2 -2.2 L1 0 L-2 2.2" transform="translate(9 12) rotate(-40)" fill="none" stroke="#E8EAEE" stroke-width="1.2"/>' : '') + e
@@ -919,6 +986,7 @@ function keyIcon_classic(kind, color) {
   if (kind === 'city' || kind === 'reinforce' || kind === 'attack') {
     return '<svg viewBox="0 0 22 22"><path d="M11 20.5 L6.8 12.6 A6.6 6.6 0 1 1 15.2 12.6Z" fill="' + c + '" stroke="rgba(0,0,0,.6)" stroke-width="1"/><path transform="translate(6.2 3.6) scale(.4)" d="' + G[kind] + '" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
+  if (kind === 'border') return '<svg viewBox="0 0 22 22"><path d="M3 18v-5h6V8h5V4h5" fill="none" stroke="' + (color || '#A855F7') + '" stroke-width="2.6"/></svg>';
   if (kind === 'line') return '<svg viewBox="0 0 22 22"><path d="M3.5 17 18.5 5" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"/></svg>';
   if (kind === 'arrow' || kind === 'dash') return '<svg viewBox="0 0 22 22"><path d="M3 15 Q9 6 15.5 9" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linecap="round"' + (kind === 'dash' ? ' stroke-dasharray="3.4 2.6"' : '') + '/><path d="M19.5 10.5 13.6 12.4 15.4 6.6Z" fill="' + c + '"/></svg>';
   if (kind === 'text') return '<svg viewBox="0 0 22 22"><text x="11" y="15.5" text-anchor="middle" font-family="Geist, Arial" font-weight="700" font-size="13" fill="var(--fg)">Aa</text></svg>';
@@ -931,7 +999,7 @@ function keyIcon_classic(kind, color) {
   if (kind === 'claimed') return '<svg viewBox="0 0 22 22"><rect x="2" y="4" width="18" height="14" rx="2" fill="' + c + '" fill-opacity=".62" stroke="rgba(0,0,0,.55)"/></svg>';
   return '';
 }
-var KEY_ROWS = [['city','Move city'],['reinforce','Reinforce'],['attack','Attack'],['arrow','March'],['dash','Flank'],['line','Line'],['area','Area'],['vault','Vault'],['post','Post'],['tower','Tower'],['claimed','Claimed']];
+var KEY_ROWS = [['city','Move city'],['reinforce','Reinforce'],['attack','Attack'],['arrow','March'],['dash','Flank'],['line','Line'],['border','Border'],['area','Area'],['vault','Vault'],['post','Post'],['tower','Tower'],['claimed','Claimed']];
 function keyName(k, def) { var l = plan.key.labels[k]; return (l != null && l !== '') ? l : def; }
 function renderKey() {
   var c = st.color || '#3E8CD7', h = '';
@@ -961,7 +1029,7 @@ function renderTools() {
     ? plan.teams.map(function (t, i) { return '<button class="sw" style="background:' + t.color + '" data-claimteam="' + i + '" aria-pressed="' + (i === st.team) + '" title="Claim for ' + esc(t.name) + '" aria-label="Claim for ' + esc(t.name) + '"></button>'; }).join('')
     : cols.map(function (c) { return '<button class="sw" style="background:' + c + '" data-pick="' + c + '" aria-pressed="' + (c.toLowerCase() === (st.color || '').toLowerCase()) + '" aria-label="Color ' + c + '"></button>'; }).join('');
   var tn = plan.teams[st.team] ? plan.teams[st.team].name : '';
-  var hint = { select: 'Tap a marking to edit it. Drag the map to pan.', claim: 'Tap a territory to claim it for ' + tn + '. Tap again to clear.', arrow: 'Drag from start to end.', line: 'Drag from one end to the other.', city: 'Tap where the city should move.', reinforce: 'Tap the spot to reinforce.', attack: 'Tap the target.', label: 'Tap to place text.', circle: 'Drag out from the centre.', rect: 'Drag corner to corner.', square: 'Drag corner to corner.' }[st.tool];
+  var hint = { select: 'Tap a marking to edit it. Drag the map to pan.', claim: 'Tap a territory to claim it for ' + tn + '. Tap again to clear.', arrow: 'Drag from start to end, or tap points one by one for a path with turns.', line: 'Drag from one end to the other, or tap points one by one.', border: 'Tap territory corners. The line follows the borders between them.', city: 'Tap where the city should move.', reinforce: 'Tap the spot to reinforce.', attack: 'Tap the target.', label: 'Tap to place text.', circle: 'Drag out from the centre.', rect: 'Drag corner to corner.', square: 'Drag corner to corner.' }[st.tool];
   $('gm-hint').innerHTML = '<span>' + esc(hint) + (st.tool !== 'select' && st.tool !== 'claim' ? ' Two fingers or the scroll wheel move the map.' : '') + '</span>';
 }
 function renderSelBar(it) {
@@ -984,11 +1052,12 @@ function renderSel() {
   var opts = '';
   if ((PIN[it.type] || it.type === 'label') && st.look !== 'classic')
     opts += '<div class="seg" title="Move the label away from the marker, joined by a line"><button data-leader="0" aria-pressed="' + !it.ld + '">Label beside</button><button data-leader="1" aria-pressed="' + !!it.ld + '">Leader line</button></div>';
-  if (it.type === 'arrow' || it.type === 'line' || it.type === 'circle' || it.type === 'rect' || it.type === 'square')
+  if (it.type === 'arrow' || it.type === 'line' || it.type === 'border' || it.type === 'circle' || it.type === 'rect' || it.type === 'square')
     opts += '<div class="seg"><button data-dash="0" aria-pressed="' + !it.dash + '">Solid</button><button data-dash="1" aria-pressed="' + !!it.dash + '">Dashed</button></div>';
   if (it.type === 'label')
     opts += '<div class="seg">' + [[0.8, 'S'], [1, 'M'], [1.4, 'L'], [2, 'XL']].map(function (z) { return '<button data-size="' + z[0] + '" aria-pressed="' + ((it.size || 1) === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
-  if ((it.type === 'arrow' || it.type === 'line') && it.cx != null) opts += '<button class="btn ghost" data-act="straighten">Straighten</button>';
+  if (it.type === 'arrow' || it.type === 'line') opts += '<button class="btn ghost" data-act="add-point">Add a point</button>';
+  if ((it.type === 'arrow' || it.type === 'line') && (it.cx != null || (it.mid && it.mid.length))) opts += '<button class="btn ghost" data-act="straighten">Straighten</button>';
   if (R().teams.length) h += '<div class="row"><label class="note" for="gm-iteam">Team</label><select class="input" id="gm-iteam" style="flex:1;width:auto"><option value="">None</option>' + R().teams.map(function (t) { return '<option value="' + t.id + '"' + (it.team === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>';
   if (R().players.length) {
     var tagged = taggedPlayers(it), tmS = it.team && rteam(it.team);
@@ -1065,6 +1134,7 @@ function curveDist(it, p) {
 // distance from p to the item (0 when on/inside it); areas count their inside only when insideOk
 function itemDist(it, p, insideOk) {
   var ld = lookDist(it, p); if (ld != null) return ld;
+  var pp = pathPts(it); if (pp) return polyDist(pp, p);
   if (it.type === 'arrow' || it.type === 'line') return curveDist(it, p);
   if (it.type === 'city' || it.type === 'reinforce' || it.type === 'attack') {
     var r = 9 * F, cy = it.y - r * 1.55; return Math.max(0, Math.min(Math.hypot(p.x - it.x, p.y - cy) - r, Math.hypot(p.x - it.x, p.y - it.y)));
@@ -1093,6 +1163,7 @@ function itemAt(p, tol, insideOk) {
   return (best || area || {}).id || null;
 }
 function handlePos(it) {
+  if ((it.type === 'arrow' || it.type === 'line') && it.mid && it.mid.length) return [['start', it.x, it.y], ['end', it.x2, it.y2]].concat(it.mid.map(function (q, i) { return ['m' + i, q[0], q[1]]; }));
   if (it.type === 'arrow' || it.type === 'line') { var m = arrowMid(it); return [['start', it.x, it.y], ['end', it.x2, it.y2], ['bend', m.x, m.y]]; }
   if (it.type === 'circle') return [['radius', it.x + it.r, it.y]];
   if (it.type === 'rect' || it.type === 'square') return [['corner', it.x + it.w, it.y + it.h]];
@@ -1105,6 +1176,48 @@ function handleAt(p, tol) {
   return best;
 }
 var DRAW = { arrow: 1, line: 1, circle: 1, rect: 1, square: 1 };
+var PL = null;   // a multi-point line, arrow or border being drawn: { type, pts }
+function plItem(extra) {
+  if (!PL) return null;
+  var p = PL.pts.slice(); if (extra) p.push(extra);
+  if (PL.type === 'border') return { type: 'border', pts: p, x: p[0][0], y: p[0][1], color: st.color };
+  if (p.length < 2) return { type: PL.type, x: p[0][0], y: p[0][1], x2: p[0][0] + .01, y2: p[0][1], color: st.color };
+  var it = { type: PL.type, x: p[0][0], y: p[0][1], x2: p[p.length - 1][0], y2: p[p.length - 1][1], color: st.color };
+  if (p.length > 2) it.mid = p.slice(1, -1);
+  return it;
+}
+function plTap(p, tol) {
+  if (PL.type === 'border') {
+    var n = nearNode(p); if (!n) return;
+    if (!PL.pts.length) { PL.pts = [n]; }
+    else { var last = PL.pts[PL.pts.length - 1]; if (last[0] === n[0] && last[1] === n[1]) { plFinish(); return; } (PL.hist = PL.hist || []).push(PL.pts.length); PL.pts = simplify(PL.pts.concat(routeEdges(last, n).slice(1))); PL.taps = (PL.taps || 1) + 1; }
+  } else {
+    var lp = PL.pts[PL.pts.length - 1];
+    if (lp && Math.hypot(lp[0] - p.x, lp[1] - p.y) <= tol) { plFinish(); return; }
+    PL.pts.push([+p.x.toFixed(1), +p.y.toFixed(1)]);
+  }
+  draft = plItem(); renderMap(); renderPlBar();
+}
+function plFinish() {
+  var it = plItem(); PL = null; draft = null; renderPlBar();
+  if (it && (it.type === 'border' ? it.pts.length >= 2 : !(it.x2 === it.x + .01))) addItem(it); else renderMap();
+}
+function plCancel() { PL = null; draft = null; renderPlBar(); renderMap(); }
+function plUndo() {
+  if (!PL) return;
+  if (PL.type === 'border') { PL.pts = PL.pts.length > 1 ? PL.pts.slice(0, Math.max(1, (PL.hist || []).pop() || 1)) : []; }
+  else PL.pts.pop();
+  if (!PL.pts.length) { plCancel(); return; }
+  draft = plItem(); renderMap(); renderPlBar();
+}
+function renderPlBar() {
+  var b = $('gm-plbar'); if (!b) return;
+  if (!PL) { b.hidden = true; return; }
+  var n = PL.type === 'border' ? (PL.pts.length ? (PL.taps || 1) : 0) : PL.pts.length, ok = PL.type === 'border' ? PL.pts.length >= 2 : n >= 2;
+  b.hidden = false;
+  b.innerHTML = '<span>' + (PL.type === 'border' ? (n ? 'Tap the next corner. The border follows the territory edges.' : 'Tap a corner to start.') : 'Tap to add points. Tap the last point again to finish.') + '</span>' +
+    '<button class="btn primary" data-pl="done"' + (ok ? '' : ' disabled') + '>Finish</button><button class="btn ghost" data-pl="undo"' + (n ? '' : ' disabled') + '>Undo point</button><button class="btn ghost" data-pl="cancel">Cancel</button>';
+}
 $wrap.addEventListener('pointerdown', function (e) {
   if (e.button > 0) return;
   e.preventDefault();
@@ -1125,6 +1238,8 @@ $wrap.addEventListener('pointerdown', function (e) {
   F = liveF();
   var p = pt(e), touch = e.pointerType !== 'mouse', tol = (touch ? 22 : 9) / ppu();
   var down = { sx: e.clientX, sy: e.clientY, p: p, moved: false, rid: regionAt(p), cam0: { cx: st.cam.cx, cy: st.cam.cy } };
+  if (PL) { gest = Object.assign(down, { kind: 'pl', tol: tol }); return; }
+  if (st.tool === 'border') { PL = { type: 'border', pts: [] }; gest = Object.assign(down, { kind: 'pl', tol: tol }); return; }
   if (st.tool !== 'claim') {
     var h = handleAt(p, (touch ? 26 : 12) / ppu());
     if (h) { gest = Object.assign(down, { kind: 'handle', h: h }); return; }
@@ -1173,6 +1288,8 @@ $wrap.addEventListener('pointermove', function (e) {
     it.x = o.x + ox; it.y = o.y + oy;
     if (o.x2 != null) { it.x2 = o.x2 + ox; it.y2 = o.y2 + oy; }
     if (o.cx != null) { it.cx = o.cx + ox; it.cy = o.cy + oy; }
+    if (o.mid) it.mid = o.mid.map(function (q) { return [q[0] + ox, q[1] + oy]; });
+    if (o.pts) it.pts = o.pts.map(function (q) { return [q[0] + ox, q[1] + oy]; });
     renderMap();
   } else if (gest.kind === 'label') {
     var il = findItem(st.sel); if (!il) return;
@@ -1184,11 +1301,13 @@ $wrap.addEventListener('pointermove', function (e) {
     if (!gest.committed) { commit(); gest.committed = true; }
     if (gest.h === 'start') { h.x = p.x; h.y = p.y; }
     else if (gest.h === 'end') { h.x2 = p.x; h.y2 = p.y; }
+    else if (gest.h[0] === 'm' && h.mid) { h.mid[+gest.h.slice(1)] = [p.x, p.y]; }
     else if (gest.h === 'bend') { h.cx = 2 * p.x - (h.x + h.x2) / 2; h.cy = 2 * p.y - (h.y + h.y2) / 2; }
     else if (gest.h === 'radius') h.r = Math.max(6, Math.hypot(p.x - h.x, p.y - h.y));
     else if (gest.h === 'corner') { var w = p.x - h.x, hh = p.y - h.y; if (h.type === 'square') { var m = Math.max(Math.abs(w), Math.abs(hh)); w = m; hh = m; } h.w = Math.max(8, w); h.h = Math.max(8, hh); }
     renderMap();
   } else if (gest.kind === 'draw') { draft = shapeFrom(st.tool, gest.p, p); renderMap(); }
+  else if (gest.kind === 'pl' && gest.moved) { st.cam.cx = gest.cam0.cx - (e.clientX - gest.sx) / st.cam.s; st.cam.cy = gest.cam0.cy - (e.clientY - gest.sy) / st.cam.s; clampView(); st.camTouched = true; renderMap(); }
 });
 function shapeFrom(tool, a, b) {
   var col = st.color;
@@ -1208,7 +1327,9 @@ function endPointer(e) {
   var up = e.type === 'pointerup';
   if (g.kind === 'move' || g.kind === 'handle' || g.kind === 'label') { if (g.committed) { changed(); renderPhases(); renderSel(); } return; }
   if (g.kind === 'pan') { if (!g.moved && up) { if (st.sel) { st.sel = null; renderMap(); renderSel(); } hover(e); } return; }
+  if (g.kind === 'pl') { if (!g.moved && up && PL) plTap(g.p, g.tol); else if (PL && !PL.pts.length) plCancel(); return; }
   if (g.kind === 'draw') {
+    if (!g.moved && up && (st.tool === 'arrow' || st.tool === 'line')) { draft = null; PL = { type: st.tool, pts: [] }; plTap(g.p, g.tol); return; }
     var d = draft; draft = null;
     var big = up && d && g.moved && (d.type === 'arrow' || d.type === 'line' ? Math.hypot(d.x2 - d.x, d.y2 - d.y) * ppu() > 14 : d.type === 'circle' ? d.r * ppu() > 8 : (d.w * ppu() > 8 && d.h * ppu() > 8));
     if (!big) { renderMap(); return; }
@@ -1227,6 +1348,7 @@ $wrap.addEventListener('lostpointercapture', function (e) { if (ptrs[e.pointerId
 $wrap.addEventListener('pointerleave', function (e) { if (!gest) { hideTip(); $wrap.classList.remove('over-item', 'over-handle'); if (st.hoverRid) { st.hoverRid = null; if (st.tool === 'claim') renderMap(); } } });
 $wrap.addEventListener('wheel', function (e) { e.preventDefault(); var p = pt(e); zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y); }, { passive: false });
 $wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+$wrap.addEventListener('dblclick', function (e) { if (PL) { e.preventDefault(); plFinish(); } });
 function resetPointers() { if (!Object.keys(ptrs).length && !gest) return; ptrs = {}; gest = null; draft = null; $wrap.classList.remove('drag'); $('gm-stage').classList.remove('busy'); renderMap(); }
 $wrap.addEventListener('touchend', function (e) { if (!e.touches.length) setTimeout(function () { if (Object.keys(ptrs).length) resetPointers(); }, 60); });
 document.addEventListener('visibilitychange', function () { if (document.hidden) resetPointers(); });
@@ -1289,6 +1411,7 @@ $('gm-name').addEventListener('blur', function () { nameTyping = false; });
 ['gm-dtools', 'gm-legend', 'gm-sel', 'gm-keywrap'].forEach(function (i) { $(i).addEventListener('pointerdown', function (e) { e.stopPropagation(); }); });
 
 function setTool(t) {
+  if (PL) { if (PL.type === 'border' ? PL.pts.length >= 2 : PL.pts.length >= 2) plFinish(); else plCancel(); }
   st.tool = t; if (t !== 'select') st.sel = null;
   if (t === 'claim') st.color = plan.teams[st.team].color;
   renderTools(); renderMap(); renderSel(); renderKey();
@@ -1342,9 +1465,16 @@ var ACTS = {
   'key-done': function () { st.keyEdit = false; renderKey(); },
   'key-reset': function () { commit(); plan.key = { labels: {}, hidden: {} }; changed(); renderKey(); },
   'desel': function () { st.sel = null; renderMap(); renderSel(); },
-  'dup-item': function () { var it = findItem(st.sel); if (!it) return; var n = clone(it), o = 14; n.x += o; n.y += o; if (n.x2 != null) { n.x2 += o; n.y2 += o; } if (n.cx != null) { n.cx += o; n.cy += o; } delete n.id; addItem(n); },
+  'dup-item': function () { var it = findItem(st.sel); if (!it) return; var n = clone(it), o = 14; n.x += o; n.y += o; if (n.mid) n.mid = n.mid.map(function (q) { return [q[0] + o, q[1] + o]; }); if (n.pts) n.pts = n.pts.map(function (q) { return [q[0] + o, q[1] + o]; }); if (n.x2 != null) { n.x2 += o; n.y2 += o; } if (n.cx != null) { n.cx += o; n.cy += o; } delete n.id; addItem(n); },
   'del-item': deleteSel,
-  'straighten': function () { var it = findItem(st.sel); if (!it) return; commit(); delete it.cx; delete it.cy; changed(); renderMap(); renderSel(); },
+  'straighten': function () { var it = findItem(st.sel); if (!it) return; commit(); delete it.cx; delete it.cy; delete it.mid; changed(); renderMap(); renderSel(); },
+  'add-point': function () {
+    var it = findItem(st.sel); if (!it) return; commit();
+    var p = [[it.x, it.y]].concat(it.mid || [], [[it.x2, it.y2]]), bi = 1, bl = -1;
+    if (!it.mid && it.cx != null) { var m = arrowMid(it); it.mid = [[m.x, m.y]]; }
+    else { for (var i = 1; i < p.length; i++) { var l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); if (l > bl) { bl = l; bi = i; } } it.mid = (it.mid || []).slice(); it.mid.splice(bi - 1, 0, [(p[bi][0] + p[bi - 1][0]) / 2, (p[bi][1] + p[bi - 1][1]) / 2]); }
+    delete it.cx; delete it.cy; changed(); renderMap(); renderSel(); toast('Drag the new point to bend the path');
+  },
   'phase-dup': function () { commit(); var n = clone(ph()); n.id = uid(); n.name = 'Phase ' + (plan.phases.length + 1); n.notes = ''; n.items.forEach(function (i) { i.id = uid(); }); plan.phases.splice(st.phase + 1, 0, n); st.phase++; st.sel = null; changed(); renderAll(); toast('New phase copied from the last one'); },
   'phase-new': function () { commit(); plan.phases.splice(st.phase + 1, 0, { id: uid(), name: 'Phase ' + (plan.phases.length + 1), notes: '', owners: {}, items: [] }); st.phase++; st.sel = null; changed(); renderAll(); },
   'phase-left': function () { movePhase(-1); }, 'phase-right': function () { movePhase(1); },
@@ -1394,12 +1524,16 @@ document.addEventListener('input', function (e) {
   changed();
 });
 document.addEventListener('focusout', function () { typing = null; });
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-pl]'); if (!b) return; var a = b.dataset.pl; if (a === 'done') plFinish(); else if (a === 'undo') plUndo(); else plCancel(); });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && $('gm-imgmodal')) { closeImage(); return; }
   var tag = (e.target.tagName || '').toLowerCase(), inField = tag === 'input' || tag === 'textarea' || tag === 'select';
   if ((e.ctrlKey || e.metaKey) && !inField && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && !inField && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
   if (inField) { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.id === 'gm-item-label')) e.target.blur(); return; }
+  if (PL && e.key === 'Enter') { e.preventDefault(); plFinish(); return; }
+  if (PL && e.key === 'Escape') { plCancel(); return; }
+  if (PL && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); plUndo(); return; }
   if (e.key === 'Escape') { st.sel = null; renderMap(); renderSel(); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && st.sel) { e.preventDefault(); deleteSel(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
