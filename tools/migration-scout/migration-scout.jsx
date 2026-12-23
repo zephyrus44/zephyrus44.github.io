@@ -59,8 +59,8 @@ const launchOf = (s) =>
 const ageOn = (s, t) => Math.floor((t - launchOf(s)) / DAY) + 1;
 const groupOf = (age) => (age >= 162 ? 2 : age >= 78 ? 1 : 0);
 
-// Known migration events (first day, UTC). Event 1 ran Jul 6; events 2–5 match
-// the dates on dengsden.com. From event 5 on they repeat every 28 days, plus an
+// Known migration events (first day, UTC). Event 1 ran Jul 6; events 2–6 match
+// the dates on dengsden.com and in-game. From event 6 on they repeat every 28 days, plus an
 // optional day offset for projected events in case the schedule drifts.
 const KNOWN_EVENTS = [
   Date.UTC(2026, 6, 6),   // 1: Jul 6
@@ -68,6 +68,7 @@ const KNOWN_EVENTS = [
   Date.UTC(2026, 9, 3),   // 3: Oct 3
   Date.UTC(2026, 9, 31),  // 4: Oct 31
   Date.UTC(2026, 10, 28), // 5: Nov 28
+  Date.UTC(2026, 11, 26), // 6: Dec 26
 ];
 const LAST_KNOWN = KNOWN_EVENTS.length;
 const EVENT_CYCLE = 28 * DAY;
@@ -1730,8 +1731,8 @@ export default function MigrationScout() {
           irregularly early on — 1007/1008 share an open day, as do 1009/1010/1011
           — so ages come from a table rather than a weekly formula. Worlds past{" "}
           {NEWEST_KNOWN} assume the current weekly Friday cadence and are marked
-          with <span className="ms-est">~</span>. Event dates through Nov 28, 2026 are confirmed
-          (Jul 6, Aug 24, Oct 3, Oct 31, Nov 28); later events assume the 28-day
+          with <span className="ms-est">~</span>. Event dates through Dec 26, 2026 are confirmed
+          (Jul 6, Aug 24, Oct 3, Oct 31, Nov 28, Dec 26); later events assume the 28-day
           cycle continues, shiftable with the day offset control. Group is judged by age on the event's first day;
           SvS brackets are consecutive blocks of 4 anchored at 1097
           (1097–1100, … 1997–2000).{" "}
