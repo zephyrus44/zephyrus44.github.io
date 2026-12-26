@@ -209,6 +209,10 @@ const heroPairFor = (s, from, to) => {
     // past the newest released pair this is a guess: that pair keeps running
     // until the game adds the next one
     last: idx === PAIRS.length - 1,
+    // which run of this pair it is on this world, and how many runs it gets
+    // (unknown for the newest pair: it runs until the game adds the next one)
+    run: Math.round((evStart - starts[idx]) / CYCLE_MS) + 1,
+    runs: idx < starts.length - 1 ? Math.round((starts[idx + 1] - starts[idx]) / CYCLE_MS) : null,
   };
 };
 
@@ -1292,6 +1296,9 @@ export default function MigrationScout() {
       color: var(--arc-mut, #8B93A1); font-weight: 600; }
     .ms-heroes-when { font-size: 12.5px; color: var(--arc-mut, #8B93A1); }
     .ms-heroes-row { display: flex; gap: 28px; flex-wrap: wrap; }
+    .ms-heroes-run { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-right: 8px; border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--arc-accent, #7EA0FF) 45%, transparent); color: var(--arc-accent, #7EA0FF);
+      font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; vertical-align: middle; }
     .ms-hero { display: flex; align-items: center; gap: 11px; }
     .ms-hero-pt { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex: none;
       background: var(--arc-line, #232934); display: block; }
@@ -1623,6 +1630,7 @@ export default function MigrationScout() {
                       {heroes.overlaps ? "Hero events during this migration" : "Next hero events after it"}
                     </span>
                     <span className="ms-heroes-when">
+                      <span className="ms-heroes-run">Cycle {heroes.run}{heroes.runs ? "/" + heroes.runs : ""}</span>
                       {fmtHeroRange(heroes.evStart, heroes.evEnd)}
                     </span>
                   </div>
