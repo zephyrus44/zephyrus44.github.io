@@ -138,6 +138,15 @@
   .ed .mv .x { background: none; border: 0; color: var(--muted); font-size: 18px; padding: 0 6px; line-height: 1; align-self: start; }
   .ed .mv .w8 { grid-column: 1 / -1; color: var(--warn); font-size: 12.5px; }
   .ed .mv .inf { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+  .ed .lv { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 18px; }
+  .ed .lv.on { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 6%, transparent); }
+  .ed .lv .lvh { display: flex; align-items: center; gap: 8px; font-size: 13.5px; flex-wrap: wrap; }
+  .ed .lv .note, .ed .lv .sub { color: var(--muted); font-size: 12.5px; margin: 0; }
+  .ed .lv .confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .lvdot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; display: inline-block; animation: lvp 2s infinite; }
+  .lvdot.off { background: var(--muted); animation: none; } .lvdot.err { background: var(--bad); animation: none; }
+  @keyframes lvp { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .lvdot { animation: none; } }
   .ed .fx { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 0; }
   .ed .fx td, .ed .fx th { padding: 6px 8px; border-bottom: 1px solid var(--line2); text-align: left; white-space: nowrap; }
   .ed .fx .up { color: var(--ok); } .ed .fx .down { color: var(--bad); }
@@ -219,7 +228,7 @@
     <b>Ages.</b> Each world's age is its in-game Day counter on the era cutoff date (the round's first day, 00:00 UTC). The day offset moves the whole round, including its era cutoff and Matching day. Day counts for 1001–1111 were read from the Migration screen on Nov 1, 2026. New worlds open every Friday at 00:00 UTC and are marked <span class="acc">~</span> until they exist.<br><br>
     <b>Schedule.</b> Rounds run 4 weeks on, 4 weeks off from Oct 3, 2026, so ◀ ▶ step 56 days. Each round: Announcement (5 days), Matching (1 day), Matching Reveal &amp; Prelude (5 days), Land of the Abyss (14 days), Closing (3 days). Eras are set by world age at the start of the round; warzones are set from power on Matching day.<br><br>
     <b>Vanguard.</b> Vanguard (Upper Ring) worlds take only a few migrants. The game picks them when each migration event opens: the worlds furthest above their era's average power. <span class="vg" style="margin-left:0">★</span> marks the actual picks for rounds that have had their migration. <span class="vg next" style="margin-left:0">☆</span> marks <a href="https://dengsden.com/avatar/migration/vanguard/" target="_blank" rel="noopener">dengsden.com</a>'s projected picks for the upcoming migration's round and later ones, based on today's standings. Lists are refreshed daily.<br><br>
-    <b>Editor.</b> The editor moves players or whole alliances between worlds and recalculates each world's top-200 power from its top 400 players, so the players who move up to replace anyone leaving are counted. A moved player only counts in their new world if they make its top 200. Players marked inactive stop counting toward their world's power, and the next players move up. Migration rules are shown as warnings, not enforced.<br><br>
+    <b>Editor.</b> The editor moves players or whole alliances between worlds and recalculates each world's top-200 power from its top 400 players, so the players who move up to replace anyone leaving are counted. A moved player only counts in their new world if they make its top 200. Players marked inactive stop counting toward their world's power, and the next players move up. Migration rules are shown as warnings, not enforced. <b>Go live</b> shares the round and its moves through a link: everyone who opens it sees and edits the same scenario in real time, and your own scenario stays on your device.<br><br>
     <b>Power.</b> Warzones are matched on each world's top-200 power; the October round used top 100. Top-100 and top-200 totals come from <a href="https://dengsden.com/" target="_blank" rel="noopener">dengsden.com</a>, refreshed daily. By default, inactive players are counted in each world's power here, because the game doesn't publish who is inactive. The <b>Leave out inactive players</b> option in Matchup model estimates it instead: a player whose power hasn't changed at all in the chosen number of days (7 by default; lists are kept for 7, 14, 30, 60 and 90 days, and other numbers use the nearest one; 60 and 90 days are built by chaining 30-day lists from earlier weeks), using dengsden.com's player rankings and power-change lists, refreshed weekly and every day from each round's first day through Matching day, when players move between worlds. Each world's share of inactive power is applied to its daily total. For past rounds, inactive players are taken from the day before Matching day, the last update before the game matches. The totals for each choice are worked out ahead of time, so switching is instant. The game leaves inactive players out of the actual warzone matchups, so a world with many inactive players in its top 200 may be matched lower than predicted. If you know who's inactive, mark them in the editor.
   </div>
 </div>
@@ -505,8 +514,12 @@ function warzones(groups, power) {
 const PLAYERS_BASE = 'https://raw.githubusercontent.com/zephyrus44/zephyrus44.github.io/deng-players/';
 const PLAYERS = {};          // world -> { players: [{n, t, p}], taken_at } | 'loading' | 'missing'
 let MODE = saved('mode', 'view');
-let MOVES = (() => { try { return JSON.parse(saved('moves', '[]')) || []; } catch (e) { return []; } })();
+const mvId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const withIds = (list) => (list || []).map(m => m.id ? m : { ...m, id: mvId() });
+let MOVES = (() => { try { return withIds(JSON.parse(saved('moves', '[]'))); } catch (e) { return []; } })();
 const ED = { from: '', to: '', kind: 'alliance', tag: null, names: new Set(), q: '' };
+// live scenario state (see Live scenarios below)
+const LV = { id: null, status: 'off', here: 0, room: null, pres: null, me: null, conn: null, synced: null, msg: '', confirm: false, local: null };
 
 function loadPlayers(w) {
   if (PLAYERS[w]) return;
@@ -572,7 +585,7 @@ function decMoves(v) {
   try { return JSON.parse(decodeURIComponent(escape(atob(v)))).map(([from, to, tag, names]) => ({ from, to, ...(tag != null ? { tag } : { names }) })); }
   catch (e) { return null; }
 }
-const saveMoves = () => save('moves', JSON.stringify(MOVES));
+const saveMoves = () => { if (LV.id) livePush(); else save('moves', JSON.stringify(MOVES)); };
 
 function renderEditor(ctx) {
   const box = $('editor');
@@ -665,8 +678,9 @@ function renderEditor(ctx) {
     </div>
     <div class="sec"><h4>Moves</h4>${movesHtml}</div>
     <div class="sec"><h4>Effect</h4>${fx}</div>
+    ${liveHtml(esc)}
     <div class="sec actions">
-      <button id="edCopy"${MOVES.length ? '' : ' disabled'}>Copy link</button>
+      ${LV.id ? '' : `<button id="edCopy"${MOVES.length ? '' : ' disabled'}>Copy link</button>`}
       <button id="edClear"${MOVES.length ? '' : ' disabled'}>Clear all</button>
       <span class="muted" style="font-size:12.5px">${taken ? `Player lists from <a href="https://dengsden.com/avatar/rankings/" target="_blank" rel="noopener" style="color:var(--accent)">dengsden.com</a>, ${fmtShort(Date.parse(taken.taken_at))}.` : ''}</span>
     </div>`;
@@ -683,15 +697,17 @@ $('editor').addEventListener('click', (ev) => {
   if (del) { MOVES.splice(+del.dataset.del, 1); saveMoves(); render(); return; }
   if (ev.target.id === 'edAdd') {
     const from = parseInt(ED.from, 10), to = parseInt(ED.to, 10);
-    MOVES.push(ED.kind === 'alliance' ? { from, to, tag: ED.tag } : { from, to, names: [...ED.names] });
+    MOVES.push(ED.kind === 'alliance' ? { id: mvId(), from, to, tag: ED.tag } : { id: mvId(), from, to, names: [...ED.names] });
     loadPlayers(to); ED.tag = null; ED.names = new Set(); saveMoves(); render(); return;
   }
   if (ev.target.id === 'edInactive') {
     const from = parseInt(ED.from, 10);
-    MOVES.push(ED.kind === 'alliance' ? { from, to: 0, tag: ED.tag } : { from, to: 0, names: [...ED.names] });
+    MOVES.push(ED.kind === 'alliance' ? { id: mvId(), from, to: 0, tag: ED.tag } : { id: mvId(), from, to: 0, names: [...ED.names] });
     ED.tag = null; ED.names = new Set(); saveMoves(); render(); return;
   }
   if (ev.target.id === 'edClear') { MOVES = []; saveMoves(); render(); return; }
+  const lv = ev.target.closest('[data-lv]');
+  if (lv) { liveAction(lv.dataset.lv); return; }
   if (ev.target.id === 'edCopy') {
     syncURL();
     let url = location.href; try { if (window.top !== window) url = window.top.location.href; } catch (e) {}
@@ -720,7 +736,9 @@ function render() {
   const off = parseInt($('offset').value, 10) || 0;
   const start = base + off * DAY;   // the offset moves the whole round
   const t = start;                  // era cutoff = first day of the round
-  save('date', $('date').value); save('offset', String(off)); save('server', $('server').value);
+  if (!LV.id) { save('date', $('date').value); save('offset', String(off)); }
+  save('server', $('server').value);
+  livePush();
   save('open', JSON.stringify([...open])); save('view', JSON.stringify(view));
   syncURL();
 
@@ -905,7 +923,8 @@ function syncURL() {
   if ($('date').value) q.set('date', $('date').value);
   const off = parseInt($('offset').value, 10) || 0; if (off) q.set('offset', off);
   if ($('server').value) q.set('server', $('server').value);
-  if (MODE === 'edit') { q.set('mode', 'edit'); const mv = encMoves(); if (mv) q.set('moves', mv); }
+  if (LV.id) q.set('live', LV.id);
+  else if (MODE === 'edit') { q.set('mode', 'edit'); const mv = encMoves(); if (mv) q.set('moves', mv); }
   const s = q.toString() ? '?' + q : '';
   try { if (location.search !== s) history.replaceState(history.state, '', location.pathname + s + location.hash); } catch (e) {}
   // inside the site's frame, mirror it into the address bar
@@ -920,11 +939,147 @@ $('date').value = okDate(urlQ.get('date')) ? urlQ.get('date') : saved('date', '2
 $('offset').value = /^-?\d+$/.test(urlQ.get('offset') || '') ? urlQ.get('offset') : (urlQ.get('date') ? '0' : saved('offset', '0'));
 $('server').value = /^\d+$/.test(urlQ.get('server') || '') ? urlQ.get('server') : (urlQ.toString() ? '' : saved('server', ''));
 if (urlQ.get('mode') === 'edit') MODE = 'edit';
-if (urlQ.get('moves')) { const m = decMoves(urlQ.get('moves')); if (m) { MOVES = m; MODE = 'edit'; saveMoves(); } }
+if (urlQ.get('moves') && !urlQ.get('live')) { const m = decMoves(urlQ.get('moves')); if (m) { MOVES = withIds(m); MODE = 'edit'; saveMoves(); } }
+// ---------- Live scenarios ----------
+// A live link (?live=<id>) shares one editor scenario (the round and its moves) between everyone
+// who opens it, through the site's Firebase Realtime Database (/firebase/config.js; rules in
+// /firebase/database.rules.json, under "eras"). Each move is stored on its own, so people adding
+// moves at the same time don't overwrite each other. Your own scenario on this device is kept
+// as it is and comes back when you leave.
+const FIREBASE_SDK = 'https://cdn.jsdelivr.net/npm/firebase@11.10.0/', LIVE_RE = /^[a-z0-9]{12,32}$/;
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) return ok();
+    const sc = document.createElement('script'); sc.src = src; sc.async = true; sc.dataset.src = src;
+    sc.onload = () => ok(); sc.onerror = () => { sc.remove(); fail(new Error('load ' + src)); }; document.head.appendChild(sc);
+  });
+}
+let liveDbP = null;
+function liveDb() {
+  if (!liveDbP) {
+    liveDbP = (window.ARC_FIREBASE ? Promise.resolve() : loadScript('/firebase/config.js').catch(() => {})).then(() => {
+      const cfg = window.ARC_FIREBASE; if (!cfg || !cfg.databaseURL) throw new Error('not-configured');
+      return loadScript(FIREBASE_SDK + 'firebase-app-compat.js').then(() => loadScript(FIREBASE_SDK + 'firebase-database-compat.js')).then(() => {
+        const fb = window.firebase, app = fb.apps.find(a => a.name === 'arc-live') || fb.initializeApp(cfg, 'arc-live'), db = app.database();
+        if (cfg.emulator) db.useEmulator(cfg.emulator.host, cfg.emulator.port);
+        return db;
+      });
+    });
+    liveDbP.catch(() => { liveDbP = null; });
+  }
+  return liveDbP;
+}
+const TS = () => window.firebase.database.ServerValue.TIMESTAMP;
+const liveClient = (() => { const a = new Uint8Array(8); try { crypto.getRandomValues(a); } catch (e) {} return Array.from(a, x => ('0' + x.toString(16)).slice(-2)).join(''); })();
+function newLiveId() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('') + 'e' + Date.now().toString(36).slice(-3); }
+const vKey = (id) => String(id).replace(/[^a-z0-9]/gi, '').slice(0, 40) || mvId();
+// scenario -> { "path": "json string" }
+function liveFlat() {
+  const o = { r: JSON.stringify({ d: $('date').value || '2026-11-28', o: parseInt($('offset').value, 10) || 0 }) };
+  MOVES.forEach((m, i) => { o['v/' + vKey(m.id)] = JSON.stringify({ id: m.id, from: m.from, to: m.to, ...(m.tag != null ? { tag: m.tag } : { names: m.names || [] }), z: i }); });
+  return o;
+}
+function flatOf(v) {
+  const o = {};
+  if (v && typeof v.r === 'string') o.r = v.r;
+  if (v && v.v) for (const k in v.v) if (typeof v.v[k] === 'string') o['v/' + k] = v.v[k];
+  return o;
+}
+function livePush() {
+  if (!LV.room || LV.status !== 'live' || !LV.synced) return;
+  const cur = liveFlat(), u = {}; let n = 0;
+  for (const k in cur) if (cur[k] !== LV.synced[k]) { u[k] = cur[k]; n++; }
+  for (const k in LV.synced) if (!(k in cur)) { u[k] = null; n++; }
+  if (!n) return;
+  u.updated = TS(); LV.synced = cur;
+  LV.room.update(u).catch(() => { LV.status = 'error'; render(); });
+}
+function liveApply(v) {
+  if (!v) { LV.status = 'missing'; render(); return; }
+  const remote = flatOf(v), first = !LV.synced;
+  LV.status = 'live'; LV.synced = remote;
+  const P = (x, d) => { try { return JSON.parse(x); } catch (e) { return d; } };
+  const r = P(remote.r, null);
+  if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.d)) { $('date').value = r.d; $('offset').value = String(r.o | 0); }
+  MOVES = Object.keys(remote).filter(k => k.startsWith('v/')).map(k => P(remote[k], null)).filter(m => m && m.from)
+    .sort((a, b) => (a.z || 0) - (b.z || 0)).map(({ z, ...m }) => (m.tag != null ? { id: m.id, from: m.from, to: m.to, tag: m.tag } : { id: m.id, from: m.from, to: m.to, names: m.names || [] }));
+  if (first) MODE = 'edit';
+  // keep the cursor where it was while others' changes come in
+  const a = document.activeElement, keepId = a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? a.id : null;
+  let s0 = null, s1 = null; try { if (keepId) { s0 = a.selectionStart; s1 = a.selectionEnd; } } catch (e) {}
+  render();
+  if (keepId) { const n = $(keepId); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); try { if (s0 != null) n.setSelectionRange(s0, s1); } catch (e) {} } }
+}
+function liveUrl(id) {
+  let base = location.origin + location.pathname.replace(/index\.html$/, '');
+  try { if (window.top !== window && window.top.location.pathname.replace(/index\.html$/, '') === location.pathname.replace(/index\.html$/, '')) base = window.top.location.origin + window.top.location.pathname.replace(/index\.html$/, ''); } catch (e) {}
+  return base + '?live=' + id;
+}
+function liveJoin(id) {
+  liveLeaveQuiet();
+  if (!LV.local) LV.local = { date: $('date').value, offset: $('offset').value, moves: MOVES };
+  Object.assign(LV, { id, status: 'connecting', synced: null, here: 0, msg: '', confirm: false });
+  render();
+  liveDb().then(db => {
+    if (LV.id !== id) return;
+    LV.room = db.ref('eras/' + id);
+    LV.room.on('value', snap => { if (LV.id === id) liveApply(snap.val()); }, () => { if (LV.id !== id) return; LV.status = 'error'; render(); });
+    LV.pres = db.ref('presence/' + id); LV.me = LV.pres.child(liveClient); LV.conn = db.ref('.info/connected');
+    LV.conn.on('value', c => { if (LV.id !== id) return; if (!c.val()) { if (LV.status === 'live') { LV.status = 'connecting'; render(); } return; } LV.me.onDisconnect().remove(); LV.me.set(TS()); });
+    LV.pres.on('value', snap => { if (LV.id !== id) return; LV.here = snap.numChildren(); render(); });
+  }).catch(e => { if (LV.id !== id) return; LV.status = e && e.message === 'not-configured' ? 'not-configured' : 'error'; render(); });
+}
+function liveLeaveQuiet() {
+  try { LV.room && LV.room.off(); LV.pres && LV.pres.off(); LV.conn && LV.conn.off(); LV.me && LV.me.remove(); } catch (e) {}
+  Object.assign(LV, { room: null, pres: null, me: null, conn: null, id: null, status: 'off', synced: null });
+}
+function liveLeave(keep) {
+  const loc = LV.local; liveLeaveQuiet(); LV.confirm = false; LV.local = null;
+  if (!keep && loc) { $('date').value = loc.date; $('offset').value = loc.offset; MOVES = loc.moves; }
+  save('moves', JSON.stringify(MOVES)); save('date', $('date').value); save('offset', String(parseInt($('offset').value, 10) || 0));
+  render();
+}
+function liveStart() {
+  LV.msg = 'Starting…'; render();
+  liveDb().then(db => {
+    const id = newLiveId(), fl = liveFlat(), tree = { r: fl.r, v: {}, created: TS(), updated: TS() };
+    for (const k in fl) if (k.startsWith('v/')) tree.v[k.slice(2)] = fl[k];
+    return db.ref('eras/' + id).set(tree).then(() => id);
+  }).then(id => { LV.msg = ''; liveJoin(id); copyLive(id); })
+    .catch(e => { LV.msg = e && e.message === 'not-configured' ? 'Live scenarios aren’t set up on this site yet.' : 'Couldn’t start a live scenario. Check your connection and try again.'; render(); });
+}
+function copyLive(id) {
+  const url = liveUrl(id);
+  const done = () => { LV.msg = 'Live link copied. Anyone with it can view and edit this scenario.'; render(); setTimeout(() => { if (LV.msg.startsWith('Live link copied')) { LV.msg = ''; render(); } }, 3000); };
+  try { navigator.clipboard.writeText(url).then(done, () => prompt('Copy this link', url)); } catch (e) { prompt('Copy this link', url); }
+}
+function liveAction(a) {
+  if (a === 'start') liveStart();
+  else if (a === 'copy') copyLive(LV.id);
+  else if (a === 'leave') { if (LV.status !== 'live') liveLeave(false); else { LV.confirm = true; render(); } }
+  else if (a === 'no') { LV.confirm = false; render(); }
+  else if (a === 'yes') liveLeave(false);
+  else if (a === 'keep') liveLeave(true);
+}
+function liveHtml(esc) {
+  const s = LV.status, n = Math.max(1, LV.here), msg = LV.msg ? `<p class="note">${esc(LV.msg)}</p>` : '';
+  if (!LV.id) return `<div class="lv"><div class="lvh"><span class="lvdot off"></span><b>Live scenario</b></div>
+    <p class="sub">Share a link where everyone sees and edits these moves together, in real time. Your own scenario on this device stays as it is.</p>
+    <div class="actions"><button class="primary" data-lv="start">Go live</button></div>${msg}</div>`;
+  const dot = s === 'live' ? '' : s === 'connecting' ? ' off' : ' err';
+  const head = s === 'live' ? `<b>Live</b><span class="note">${n} here now · changes save for everyone</span>`
+    : s === 'connecting' ? '<b>Connecting…</b>' : s === 'missing' ? '<b>This live scenario has ended, or the link is wrong</b>'
+    : s === 'not-configured' ? '<b>Live scenarios aren’t set up on this site yet</b>' : '<b>Connection lost. Reconnecting…</b>';
+  return `<div class="lv${s === 'live' ? ' on' : ''}"><div class="lvh"><span class="lvdot${dot}"></span>${head}</div>
+    <div class="actions">${s === 'live' ? '<button class="primary" data-lv="copy">Copy live link</button>' : ''}${LV.confirm ? '' : `<button data-lv="leave">${s === 'live' ? 'Leave' : 'Back to my scenario'}</button>`}</div>
+    ${LV.confirm ? `<div class="confirm">Leave the live scenario? <button data-lv="keep">Keep a copy</button><button data-lv="yes">Leave</button><button data-lv="no">Stay</button></div>` : ''}${msg}</div>`;
+}
+
 $('fitStat').textContent = 'the round starting Nov 28 comes out with 98 of 104 worlds in their exact warzone and all 104 within one; October, matched before inactive players could be left out, 70 of 96';
 renderModel();
 render();
 loadData();
+{ const id = urlQ.get('live'); if (id && LIVE_RE.test(id)) liveJoin(id); }
 </script>
 </body>
 </html>
