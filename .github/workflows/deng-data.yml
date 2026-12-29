@@ -54,6 +54,12 @@ jobs:
               /tmp/server-list.json > data/deng-top200.json
             cp data/deng-top200.json "data/history/top200-$DAY.json"
           fi
+          # Age factors from Deng's Den's SvS forecast (Era Grouping's default weights)
+          if curl -fsS -A "$UA" https://dengsden.com/avatar/api/svs/forecast -o /tmp/forecast.json \
+             && jq -e '(.rules.factors | length) > 0' /tmp/forecast.json > /dev/null; then
+            jq -c '{as_of: .made, days: .rules.days, users: .rules.users, rank: .rules.rank, factors: .rules.factors}' \
+              /tmp/forecast.json > data/deng-forecast-rules.json
+          fi
           # Keep each round's actual warzones once they appear (filed under the round's first day)
           START=$(jq -r '.round // (.start // empty | todate | .[0:10]) // empty' /tmp/svs.json)
           if [ -n "$START" ] && [ "$(jq '.worlds | length' /tmp/svs.json)" -gt 0 ]; then
