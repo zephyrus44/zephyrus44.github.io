@@ -366,6 +366,17 @@ select.pin{border-color:var(--line);background:var(--bg);cursor:pointer;padding:
 .tbtn{display:flex;align-items:center;gap:5px;text-align:left;cursor:pointer;min-width:0;overflow:hidden;border-color:var(--line);background:var(--bg);padding:3px 6px;font:inherit;color:var(--fg)}
 .tbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}.tbtn .mu{color:var(--muted)}.tbtn b{font-weight:600;color:var(--muted)}
 .tbtn .mv{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}.tbtn .mv.later{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.rlchip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--rc);background:color-mix(in srgb,var(--rc) 15%,transparent);border:1px solid color-mix(in srgb,var(--rc) 45%,transparent)}
+.prow .rlline{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:0 0 4px 9px}
+.rlmgr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rlm{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--rc) 45%,transparent);background:color-mix(in srgb,var(--rc) 10%,transparent)}
+.rlm .rldot{width:12px;height:12px;border-radius:50%;border:0;padding:0;background:var(--rc);cursor:pointer}
+.rlm .rlname{border:0;background:transparent;color:var(--fg);font:600 12.5px inherit;font-family:inherit;padding:0 2px;width:auto;min-width:3ch}
+.rlm .rlname:focus{outline:1px solid var(--accent);border-radius:4px}
+.rlm small{color:var(--muted);font-size:11.5px}
+.rlm .rlx{width:20px;height:20px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0;font-size:14px;line-height:1}
+.rlm .rlx:hover{color:var(--fg)}
+.rlnew .input{flex:1;width:auto}
 .tmrow{display:flex;flex-direction:column;gap:6px;padding:4px 0 8px 9px}
 .tmchips{display:flex;flex-wrap:wrap;gap:6px}
 .tmchips button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 10px 4px 8px;font:500 12.5px inherit;font-family:inherit;cursor:pointer}
@@ -488,7 +499,8 @@ function normalize(p) {
   p.roster = p.roster && typeof p.roster === 'object' ? p.roster : {};
   if (!Array.isArray(p.roster.teams)) p.roster.teams = [{ id: 'rt1', name: 'Team 1', color: RCOLS[0] }, { id: 'rt2', name: 'Team 2', color: RCOLS[1] }];
   p.roster.teams = p.roster.teams.filter(function (t) { return t && t.id; }).map(function (t, i) { return { id: String(t.id), name: String(t.name || 'Team ' + (i + 1)), color: t.color || RCOLS[i % RCOLS.length] }; });
-  p.roster.players = (Array.isArray(p.roster.players) ? p.roster.players : []).filter(function (x) { return x && x.name; }).map(function (x) { return { id: x.id || uid(), name: String(x.name), power: typeof x.power === 'number' ? x.power : null, team: x.team || '', also: Array.isArray(x.also) ? x.also.filter(function (v) { return typeof v === 'string' && v; }) : undefined, dc: x.dc || undefined, src: typeof x.src === 'number' ? x.src : undefined }; });
+  p.roster.roles = (Array.isArray(p.roster.roles) ? p.roster.roles : []).filter(function (r) { return r && r.id && r.name; }).map(function (r, i) { return { id: String(r.id), name: String(r.name).slice(0, 24), color: r.color || ROLECOLS[i % ROLECOLS.length] }; });
+  p.roster.players = (Array.isArray(p.roster.players) ? p.roster.players : []).filter(function (x) { return x && x.name; }).map(function (x) { return { id: x.id || uid(), name: String(x.name), power: typeof x.power === 'number' ? x.power : null, team: x.team || '', also: Array.isArray(x.also) ? x.also.filter(function (v) { return typeof v === 'string' && v; }) : undefined, roles: Array.isArray(x.roles) && x.roles.length ? x.roles.filter(function (v) { return typeof v === 'string' && v; }) : undefined, dc: x.dc || undefined, src: typeof x.src === 'number' ? x.src : undefined }; });
   return p;
 }
 var plan = normalize(clone(EMBED));
@@ -1222,6 +1234,8 @@ function renderSel() {
     h += '<div class="ptags"><span class="note">Players</span>' + (tagged.length ? tagged.map(function (p) { return '<span class="chip">' + esc(p.name) + '<button data-untag="' + p.id + '" aria-label="Untag ' + esc(p.name) + '">×</button></span>'; }).join('') : '<span class="note">None tagged</span>') + '</div>';
     h += '<div class="ptagadd"><input class="input" id="gm-ptag" placeholder="Tag a player…" autocomplete="off" aria-label="Tag a player"><div class="ptaglist" id="gm-ptaglist" hidden></div></div>';
     if (tmS && R().players.some(function (p) { return inTeam(p, tmS.id) && (it.players || []).indexOf(p.id) < 0; })) h += '<div class="row"><button class="btn ghost" data-act="tag-team">+ Tag everyone in ' + esc(tmS.name) + '</button></div>';
+    var rlb = (R().roles || []).filter(function (rl) { return R().players.some(function (p) { return (p.roles || []).indexOf(rl.id) >= 0 && (it.players || []).indexOf(p.id) < 0 && (!tmS || inTeam(p, tmS.id)); }); });
+    if (rlb.length) h += '<div class="row">' + rlb.map(function (rl) { return '<button class="btn ghost" data-tagrole="' + rl.id + '">+ Tag ' + (tmS ? esc(tmS.name) + ' ' : 'every ') + esc(rl.name) + '</button>'; }).join('') + '</div>';
   }
   h += '<div class="row">' + opts + '<span style="flex:1"></span><button class="btn" data-act="dup-item">Duplicate</button><button class="btn danger" data-act="del-item">Delete</button></div></div>';
   el.innerHTML = h;
@@ -1596,6 +1610,12 @@ document.addEventListener('click', function (e) {
     if (!inG) setTool(lastInGroup[gg[0]] || gg[2][0]); else renderTools();
     return;
   }
+  if (ds.tagrole) {
+    var itr = findItem(st.sel), rlt = rrole(ds.tagrole); if (!itr || !rlt) return;
+    var tmr = itr.team && rteam(itr.team); commit(); itr.players = itr.players || [];
+    R().players.forEach(function (p) { if ((p.roles || []).indexOf(rlt.id) >= 0 && (!tmr || inTeam(p, tmr.id)) && itr.players.indexOf(p.id) < 0) itr.players.push(p.id); });
+    changed(); renderMap(); renderSel(); return;
+  }
   if (ds.tool) { setTool(ds.tool); return; }
   if (ds.dtab) { st.dtab = ds.dtab; renderDrawer(); return; }
   if (ds.selitem) { st.sel = ds.selitem; st.tool = 'select'; st.fly = null; renderTools(); renderMap(); renderSel(); return; }
@@ -1629,7 +1649,7 @@ function renderTagList() {
   list.sort(function (a, b) { var as = a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1, bs = b.name.toLowerCase().indexOf(q) === 0 ? 0 : 1; return as - bs || a.name.localeCompare(b.name); });
   list = list.slice(0, 8);
   if (!list.length) { box.innerHTML = '<button disabled>' + (q ? 'No player matches' : 'Everyone is tagged') + '</button>'; box.hidden = false; return; }
-  box.innerHTML = list.map(function (p, i) { var t = rteam(teamsAt(p)[0]); return '<button data-tag="' + p.id + '"' + (i === 0 ? ' class="on"' : '') + '><span>' + esc(p.name) + '</span><small>' + (t ? esc(t.name) : '') + (p.power != null ? (t ? ' · ' : '') + fmtPower(p.power) : '') + '</small></button>'; }).join('');
+  box.innerHTML = list.map(function (p, i) { var t = rteam(teamsAt(p)[0]); return '<button data-tag="' + p.id + '"' + (i === 0 ? ' class="on"' : '') + '><span>' + esc(p.name) + '</span><small>' + (roleNames(p).length ? esc(roleNames(p).join(', ')) + ' · ' : '') + (t ? esc(t.name) : '') + (p.power != null ? (t ? ' · ' : '') + fmtPower(p.power) : '') + '</small></button>'; }).join('');
   box.hidden = false;
 }
 var ACTS = {
@@ -1943,6 +1963,20 @@ function savePNG() { exportImage('phase'); }
 
 /* ---------- roster ---------- */
 function R() { return plan.roster; }
+/* roles: custom labels such as Leader or Interceptor, shared by the whole roster; a player can have several */
+var ROLECOLS = ['#F4BF41', '#A78BFA', '#38BDF8', '#F472B6', '#34D399', '#FB923C', '#E8EAEE'];
+var ROLE_SUGGEST = ['Leader', 'Interceptor', 'Rally lead', 'Scout', 'Defender', 'Backup'];
+function rrole(id) { var r = R().roles || []; for (var i = 0; i < r.length; i++) if (r[i].id === id) return r[i]; return null; }
+function rolesOf(p) { return (p.roles || []).map(rrole).filter(Boolean); }
+function roleNames(p) { return rolesOf(p).map(function (r) { return r.name; }); }
+function roleByName(name, create) {
+  name = String(name || '').trim().slice(0, 24); if (!name) return null;
+  var rs = R().roles || (R().roles = []), k = name.toLowerCase();
+  for (var i = 0; i < rs.length; i++) if (rs[i].name.toLowerCase() === k) return rs[i];
+  if (!create) return null;
+  var r = { id: 'rl' + uid(), name: name, color: ROLECOLS[rs.length % ROLECOLS.length] }; rs.push(r); return r;
+}
+function roleChip(r, extra) { return '<span class="rlchip" style="--rc:' + r.color + '"' + (extra || '') + '>' + esc(r.name) + '</span>'; }
 function rteam(id) { var t = R().teams; for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return null; }
 /* A player can be on several teams. Their teams can also change from a given phase on:
  * phase.rt[playerId] = [team ids] applies from that phase until a later phase changes it again. */
@@ -2005,18 +2039,19 @@ function parseRows(text) {
 }
 function rowsToPlayers(rows) {
   if (!rows.length) return [];
-  var head = rows[0].map(function (x) { return x.toLowerCase(); }), ni = -1, pi = -1, ti = -1, di = -1;
+  var head = rows[0].map(function (x) { return x.toLowerCase(); }), ni = -1, pi = -1, ti = -1, di = -1, ri = -1;
   head.forEach(function (h, i) {
     if (ni < 0 && /^(name|player|players|ign|player name|governor|member)$/.test(h)) ni = i;
     else if (pi < 0 && /^(power|might|cp|total power)$/.test(h)) pi = i;
     else if (ti < 0 && /^(team|squad|group|team name)$/.test(h)) ti = i;
     else if (di < 0 && /^(discord|discord id|discord user|discord name|mention|ping)$/.test(h)) di = i;
+    else if (ri < 0 && /^(role|roles|position|duty)$/.test(h)) ri = i;
   });
   var out = [];
   if (ni >= 0) {
     rows.slice(1).forEach(function (r) {
       var name = (r[ni] || '').trim(); if (!name) return;
-      out.push({ name: name, power: pi >= 0 ? parsePower(r[pi]) : null, teamName: ti >= 0 ? (r[ti] || '').trim() : '', dc: di >= 0 ? dcNorm(r[di]) : '' });
+      out.push({ name: name, power: pi >= 0 ? parsePower(r[pi]) : null, teamName: ti >= 0 ? (r[ti] || '').trim() : '', dc: di >= 0 ? dcNorm(r[di]) : '', roleNames: ri >= 0 ? String(r[ri] || '').split(/\s*[;|]\s*/).filter(Boolean) : [] });
     });
     return out;
   }
@@ -2070,8 +2105,9 @@ function applyPlayers(list, mode) {
   list.forEach(function (x) {
     var tns = String(x.teamName || '').split(/\s*[;|]\s*/).filter(Boolean), t = tns.length ? teamByName(tns[0], true) : null, more = tns.slice(1).map(function (n) { return teamByName(n, true); }).filter(Boolean).map(function (tt) { return tt.id; }), ex = byName[x.name.toLowerCase()];
     if (x.dc) dcRemember(x.name, x.dc);
-    if (ex) { if (x.power != null) ex.power = x.power; if (t) { ex.team = t.id; if (more.length) ex.also = more; else delete ex.also; } if (x.src) ex.src = x.src; if (x.dc) ex.dc = x.dc; updated++; }
-    else { var p = { id: uid(), name: x.name.slice(0, 32), power: x.power, team: t ? t.id : '' }; if (more.length) p.also = more; if (x.src) p.src = x.src; if (x.dc) p.dc = x.dc; R().players.push(p); byName[x.name.toLowerCase()] = p; added++; }
+    var rids = (x.roleNames || []).map(function (n) { return roleByName(n, true); }).filter(Boolean).map(function (r) { return r.id; });
+    if (ex) { if (rids.length) ex.roles = rids; if (x.power != null) ex.power = x.power; if (t) { ex.team = t.id; if (more.length) ex.also = more; else delete ex.also; } if (x.src) ex.src = x.src; if (x.dc) ex.dc = x.dc; updated++; }
+    else { var p = { id: uid(), name: x.name.slice(0, 32), power: x.power, team: t ? t.id : '' }; if (rids.length) p.roles = rids; if (more.length) p.also = more; if (x.src) p.src = x.src; if (x.dc) p.dc = x.dc; R().players.push(p); byName[x.name.toLowerCase()] = p; added++; }
   });
   changed(); renderRoster(); renderSel(); renderMap();
   return { added: added, updated: updated };
@@ -2080,9 +2116,9 @@ function rosterCSV() {
   var q = function (v) { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var order = {}; R().teams.forEach(function (t, i) { order[t.id] = i; });
   var ps = R().players.slice().sort(function (a, b) { var oa = order[a.team] != null ? order[a.team] : 999, ob = order[b.team] != null ? order[b.team] : 999; return oa - ob; });
-  var lines = ['Name,Power,Team,Discord'];
-  ps.forEach(function (p) { lines.push([q(p.name), p.power == null ? '' : q(p.power), q(teamNames(baseTeams(p)).join('; ')), q(dcOf(p))].join(',')); });
-  R().teams.forEach(function (t) { if (!ps.some(function (p) { return baseTeams(p).indexOf(t.id) >= 0; })) lines.push(',,' + q(t.name) + ','); });
+  var lines = ['Name,Power,Team,Discord,Roles'];
+  ps.forEach(function (p) { lines.push([q(p.name), p.power == null ? '' : q(p.power), q(teamNames(baseTeams(p)).join('; ')), q(dcOf(p)), q(roleNames(p).join('; '))].join(',')); });
+  R().teams.forEach(function (t) { if (!ps.some(function (p) { return baseTeams(p).indexOf(t.id) >= 0; })) lines.push(',,' + q(t.name) + ',,'); });
   return lines.join('\r\n') + '\r\n';
 }
 function saveFile(name, blob, okMsg, accept) {
@@ -2151,6 +2187,10 @@ function renderRoster() {
   if (!r.teams.length) h += '<div class="empty">No teams yet. Add one, or upload a CSV with a Team column.</div>';
   h += '</div>';
   if (s[''].n && r.teams.length) h += '<p class="note">' + s[''].n + ' unassigned</p>';
+  if ((r.roles || []).length) h += '<div class="rlmgr"><span class="note">Roles</span>' + r.roles.map(function (rl) {
+    var n = r.players.filter(function (x) { return (x.roles || []).indexOf(rl.id) >= 0; }).length;
+    return '<span class="rlm" style="--rc:' + rl.color + '"><button class="rldot" data-rlcolor="' + rl.id + '" aria-label="Change ' + esc(rl.name) + ' color"></button><input class="rlname" data-rlname="' + rl.id + '" value="' + esc(rl.name) + '" maxlength="24" aria-label="Role name" size="' + Math.max(4, rl.name.length) + '"><small>' + n + '</small><button class="rlx" data-rldel="' + rl.id + '" aria-label="Remove the ' + esc(rl.name) + ' role">×</button></span>';
+  }).join('') + '</div>';
   if (plan.phases.length > 1 && r.teams.length && r.players.length) {
     var sc = st.rscope === 'phase' ? 'phase' : 'all', mv = phaseMoves(st.phase).length;
     h += '<div class="rscope"><span class="note">Team changes apply to</span><div class="seg"><button data-rscope="all" aria-pressed="' + (sc === 'all') + '">Every phase</button><button data-rscope="phase" aria-pressed="' + (sc === 'phase') + '">' + esc(ph().name) + ' onward</button></div></div>';
@@ -2173,7 +2213,7 @@ function renderRoster() {
     $('gm-rfilters').innerHTML = '<input class="input" id="gm-rsearch" placeholder="Search players" aria-label="Search players"><select class="input" id="gm-rteamf" aria-label="Show team"></select>';
   }
   var sel = $('gm-rteamf');
-  sel.innerHTML = '<option value="">All teams</option><option value="-">Unassigned</option>' + r.teams.map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('');
+  sel.innerHTML = '<option value="">All teams</option><option value="-">Unassigned</option>' + r.teams.map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('') + (r.roles || []).map(function (rl) { return '<option value="r:' + rl.id + '">Role: ' + esc(rl.name) + '</option>'; }).join('');
   sel.value = st.rfilter || '';
   $('gm-rfilters').hidden = !r.players.length;
   renderRosterList();
@@ -2193,7 +2233,7 @@ function dcParts() {
       var dc = dcOf(p), who = o.ping && dcIsId(dc) ? '<@' + dc + '>' : dc && o.ping ? p.name + ' (@' + dc + ')' : p.name;
       if (!dcIsId(dc)) noId++;
       total++;
-      lines.push('- ' + who + (o.power && p.power != null ? ' · ' + fmtPower(p.power) : ''));
+      var rn3 = roleNames(p); lines.push('- ' + who + (rn3.length ? ' · **' + rn3.join(', ') + '**' : '') + (o.power && p.power != null ? ' · ' + fmtPower(p.power) : ''));
     });
     blocks.push(lines.join('\n'));
   });
@@ -2239,6 +2279,7 @@ function renderRosterList() {
   var list = r.players.filter(function (p) {
     if (q && p.name.toLowerCase().indexOf(q) < 0) return false;
     if (f === '-') return !teamsAt(p).length;
+    if (f && f.indexOf('r:') === 0) return (p.roles || []).indexOf(f.slice(2)) >= 0;
     if (f) return inTeam(p, f);
     return true;
   });
@@ -2248,11 +2289,12 @@ function renderRosterList() {
   else list.forEach(function (p) {
     var ids = teamsAt(p), t = rteam(ids[0]), moved = st.phase > 0 && !sameTeams(ids, teamsBefore(p, st.phase)), later = !moved && plan.phases.some(function (x, i) { return i > st.phase && !sameTeams(teamsAt(p, i), teamsBefore(p, i)); });
     var lab = ids.length ? esc(rteam(ids[0]).name) + (ids.length > 1 ? ' <b>+' + (ids.length - 1) + '</b>' : '') : '<span class="mu">No team</span>';
-    h += '<div class="prow' + (moved ? ' moved' : '') + '" style="--tc:' + (t ? t.color : 'transparent') + '"><input class="pin" data-pname="' + p.id + '" value="' + esc(p.name) + '" maxlength="32" aria-label="Player name">' +
+    var prl = rolesOf(p);
+    h += '<div class="prow' + (moved ? ' moved' : '') + (prl.length ? ' hasrl' : '') + '" style="--tc:' + (t ? t.color : 'transparent') + '"><input class="pin" data-pname="' + p.id + '" value="' + esc(p.name) + '" maxlength="32" aria-label="Player name">' +
       '<input class="pin pw" data-ppow="' + p.id + '" value="' + esc(fmtPower(p.power)) + '" placeholder="Power" aria-label="Power" inputmode="decimal">' +
-      '<button class="pin tbtn" data-ptm="' + p.id + '" aria-expanded="' + (st.rtm === p.id) + '" title="' + esc(teamNames(ids).join(', ') || 'No team') + (moved ? ' (changed in ' + esc(ph().name) + ')' : later ? ' (changes in a later phase)' : '') + '" aria-label="Teams for ' + esc(p.name) + '">' + (moved ? '<i class="mv"></i>' : later ? '<i class="mv later"></i>' : '') + '<span>' + lab + '</span></button>' +
+      '<button class="pin tbtn" data-ptm="' + p.id + '" aria-expanded="' + (st.rtm === p.id) + '" title="' + esc(teamNames(ids).join(', ') || 'No team') + (moved ? ' (changed in ' + esc(ph().name) + ')' : later ? ' (changes in a later phase)' : '') + '" aria-label="Teams and roles for ' + esc(p.name) + '">' + (moved ? '<i class="mv"></i>' : later ? '<i class="mv later"></i>' : '') + '<span>' + lab + '</span></button>' +
       '<button class="dcb' + (dcIsId(dcOf(p)) ? ' on' : dcOf(p) ? ' half' : '') + '" data-pdcb="' + p.id + '" title="' + (dcIsId(dcOf(p)) ? 'Pinged in Discord copy' : dcOf(p) ? 'Discord name set. Add their user ID to ping them' : 'Add Discord user') + '" aria-label="Discord user for ' + esc(p.name) + '">@</button>' +
-      '<button class="rx" data-pdel="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">×</button></div>';
+      '<button class="rx" data-pdel="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">×</button>' + (prl.length ? '<div class="rlline">' + prl.map(function (r) { return roleChip(r); }).join('') + '</div>' : '') + '</div>';
     if (st.rtm === p.id) {
       var ph1 = st.rscope === 'phase' && plan.phases.length > 1;
       h += '<div class="tmrow"><span class="note">' + (ph1 ? 'Teams from ' + esc(ph().name) + ' on' : plan.phases.length > 1 ? 'Teams in every phase' : 'Teams') + '</span><div class="tmchips">' + R().teams.map(function (tt) {
@@ -2260,7 +2302,12 @@ function renderRosterList() {
         return '<button data-ptog="' + p.id + '|' + tt.id + '" aria-pressed="' + on + '" style="--tc:' + tt.color + '"><i></i>' + esc(tt.name) + '</button>';
       }).join('') + (R().teams.length ? '' : '<span class="note">Add a team first.</span>') + '</div><div class="row">' +
         (ph1 && ph().rt && ph().rt[p.id] ? '<button class="btn ghost" data-ptreset="' + p.id + '">Undo change in this phase</button>' : '') +
-        '<span style="flex:1"></span><button class="btn ghost" data-act="r-tmdone">Done</button></div></div>';
+        '<span style="flex:1"></span></div>';
+      var allr = R().roles || [];
+      h += '<span class="note">Roles</span><div class="tmchips">' + allr.map(function (rl) {
+        var on = (p.roles || []).indexOf(rl.id) >= 0;
+        return '<button data-prole="' + p.id + '|' + rl.id + '" aria-pressed="' + on + '" style="--tc:' + rl.color + '"><i></i>' + esc(rl.name) + '</button>';
+      }).join('') + '</div><div class="row rlnew"><input class="input" data-newrole="' + p.id + '" placeholder="New role, e.g. ' + esc(ROLE_SUGGEST[allr.length % ROLE_SUGGEST.length]) + '" maxlength="24" aria-label="New role for ' + esc(p.name) + '"><button class="btn" data-act="r-addrole" data-for="' + p.id + '">Add</button><span style="flex:1"></span><button class="btn ghost" data-act="r-tmdone">Done</button></div></div>';
     }
     if (st.rdc === p.id) h += '<div class="dcrow"><input class="input" data-pdc="' + p.id + '" value="' + esc(dcOf(p)) + '" placeholder="Discord user ID, e.g. 412345678901234567" autocomplete="off" inputmode="text" aria-label="Discord user ID for ' + esc(p.name) + '"><button class="btn ghost" data-act="r-dcdone">Done</button></div>';
   });
@@ -2286,6 +2333,24 @@ $('gm-roster').addEventListener('click', function (e) {
     if (k >= 0) cur.splice(k, 1); else cur.push(pp[1]);
     commit(); setTeams(pl, cur); changed(); renderRoster(); renderSel(); return;
   }
+  if (ds.prole) {
+    var pr2 = ds.prole.split('|'), pl2 = R().players.filter(function (x) { return x.id === pr2[0]; })[0]; if (!pl2) return;
+    commit(); var rl2 = (pl2.roles || []).slice(), k2 = rl2.indexOf(pr2[1]);
+    if (k2 >= 0) rl2.splice(k2, 1); else rl2.push(pr2[1]);
+    if (rl2.length) pl2.roles = rl2; else delete pl2.roles;
+    changed(); renderRoster(); renderSel(); return;
+  }
+  if (ds.rldel) {
+    var rd = rrole(ds.rldel); if (!rd) return;
+    commit(); R().roles = R().roles.filter(function (x) { return x.id !== rd.id; });
+    R().players.forEach(function (x) { if (x.roles) { x.roles = x.roles.filter(function (v) { return v !== rd.id; }); if (!x.roles.length) delete x.roles; } });
+    if (st.rfilter === 'r:' + rd.id) st.rfilter = '';
+    changed(); renderRoster(); renderSel(); toast('Removed the ' + rd.name + ' role'); return;
+  }
+  if (ds.rlcolor) {
+    var rc = rrole(ds.rlcolor); if (!rc) return;
+    commit(); rc.color = ROLECOLS[(ROLECOLS.indexOf(rc.color) + 1) % ROLECOLS.length]; changed(); renderRoster(); renderSel(); return;
+  }
   if (ds.ptreset) { var pr = R().players.filter(function (x) { return x.id === ds.ptreset; })[0]; if (pr && ph().rt) { commit(); delete ph().rt[pr.id]; changed(); renderRoster(); renderSel(); } return; }
   if (ds.rscope) { st.rscope = ds.rscope; renderRoster(); return; }
   if (ds.pdcb) { st.rdc = st.rdc === ds.pdcb ? null : ds.pdcb; renderRosterList(); var di = document.querySelector('[data-pdc="' + ds.pdcb + '"]'); if (di) di.focus(); return; }
@@ -2294,6 +2359,7 @@ $('gm-roster').addEventListener('click', function (e) {
   var row = e.target.closest('[data-rfilter]');
   if (row && e.target.tagName !== 'INPUT') { st.rfilter = st.rfilter === row.dataset.rfilter ? '' : row.dataset.rfilter; renderRoster(); }
 });
+$('gm-roster').addEventListener('keydown', function (e) { if (e.target.dataset && e.target.dataset.newrole != null && e.key === 'Enter') { e.preventDefault(); ACTS['r-addrole']({ dataset: { for: e.target.dataset.newrole } }); } });
 $('gm-roster').addEventListener('change', function (e) {
   var t = e.target, ds = t.dataset;
   if (t.id === 'gm-rteamf') { st.rfilter = t.value; renderRoster(); return; }
@@ -2302,6 +2368,7 @@ $('gm-roster').addEventListener('change', function (e) {
   if (t.id === 'gm-dcping') { st.dco.ping = t.checked; renderRoster(); return; }
   if (t.id === 'gm-dcpow') { st.dco.power = t.checked; st.dcpart = 0; renderRoster(); return; }
   if (ds.pteam) { var p = R().players.filter(function (x) { return x.id === ds.pteam; })[0]; if (!p) return; commit(); p.team = t.value; changed(); renderRoster(); return; }
+  if (ds.rlname) { var rn = rrole(ds.rlname), nv2 = t.value.trim().slice(0, 24); if (rn && nv2 && nv2 !== rn.name) { commit(); rn.name = nv2; changed(); renderRosterList(); renderSel(); } else if (rn) t.value = rn.name; return; }
   if (ds.pdc) {
     var p3 = R().players.filter(function (x) { return x.id === ds.pdc; })[0]; if (!p3) return;
     var nv = dcNorm(t.value); if (dcOf(p3) === nv) return;
@@ -2353,6 +2420,12 @@ Object.assign(ACTS, {
   'dc-forget': function () { st.dcforget = true; renderRoster(); },
   'dc-forget-no': function () { st.dcforget = false; renderRoster(); },
   'dc-forget-yes': function () { dcDir = {}; dcSaveDir(); st.dcforget = false; renderRoster(); toast('Saved Discord users cleared'); },
+  'r-addrole': function (b) {
+    var pid = b && b.dataset.for, inp = document.querySelector('[data-newrole="' + pid + '"]'), pl = R().players.filter(function (x) { return x.id === pid; })[0];
+    if (!inp || !pl || !inp.value.trim()) { if (inp) inp.focus(); return; }
+    commit(); var r = roleByName(inp.value, true); pl.roles = (pl.roles || []).filter(function (v) { return v !== r.id; }).concat([r.id]);
+    changed(); renderRoster(); renderSel(); var ni = document.querySelector('[data-newrole="' + pid + '"]'); if (ni) ni.focus();
+  },
   'r-tmdone': function () { st.rtm = null; renderRosterList(); },
   'r-dcdone': function () { var i = document.querySelector('[data-pdc]'); if (i) i.dispatchEvent(new Event('change', { bubbles: true })); st.rdc = null; renderRosterList(); },
   'r-split': function () { st.rconfirm = 'split'; st.rimport = null; renderRoster(); },
@@ -2394,7 +2467,7 @@ function teamsImageBlock(W, y0, fg, mu, phi, withMoves) {
       svg += '<text x="' + (cx + 22) + '" y="' + (yy + 20) + '" font-family="Geist, Arial, sans-serif" font-size="13" fill="' + mu + '">' + x.ps.length + (x.ps.length === 1 ? ' player' : ' players') + (pw && st.pngPower !== false ? ' · ' + fmtPower(pw) : '') + '</text>';
       var shown = x.ps.slice(0, maxRows);
       shown.forEach(function (p, k) {
-        svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + k * 22) + '" font-family="Geist, Arial, sans-serif" font-size="16" fill="' + fg + '">' + esc(p.name) + (p.power != null && st.pngPower !== false ? '<tspan fill="' + mu + '">  ' + fmtPower(p.power) + '</tspan>' : '') + '</text>';
+        svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + k * 22) + '" font-family="Geist, Arial, sans-serif" font-size="16" fill="' + fg + '">' + esc(p.name) + (roleNames(p).length ? '<tspan fill="#F4BF41" font-size="13" font-weight="600">  ' + esc(roleNames(p).join(', ').toUpperCase()) + '</tspan>' : '') + (p.power != null && st.pngPower !== false ? '<tspan fill="' + mu + '">  ' + fmtPower(p.power) + '</tspan>' : '') + '</text>';
       });
       var extra = x.ps.length - shown.length;
       if (extra > 0) svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + shown.length * 22) + '" font-family="Geist, Arial, sans-serif" font-size="15" fill="' + mu + '">+' + extra + ' more</text>';
@@ -2641,7 +2714,7 @@ function zOf(id) { if (LV.z[id] == null) { var m = -1; for (var k in LV.z) if (L
 // plan -> { 'path': 'json string' }
 function flatten(p) {
   var o = {}, J = JSON.stringify;
-  o['m/name'] = J(p.name); o['m/teams'] = J(p.teams); o['m/key'] = J(p.key); o['m/start'] = J(p.start || '');
+  o['m/name'] = J(p.name); o['m/roles'] = J(p.roster.roles || []); o['m/teams'] = J(p.teams); o['m/key'] = J(p.key); o['m/start'] = J(p.start || '');
   p.phases.forEach(function (x, i) {
     var b = 'p/' + lkey(x.id) + '/';
     o[b + 'n'] = J(x.name); o[b + 't'] = J(x.notes || ''); o[b + 'o'] = J(i);
@@ -2661,7 +2734,7 @@ function flatTree(v) {
 }
 function unflat(fl) {
   var P = function (s, d) { try { return JSON.parse(s); } catch (e) { return d; } };
-  var p = { name: P(fl['m/name'], ''), teams: P(fl['m/teams'], null), key: P(fl['m/key'], null), start: P(fl['m/start'], ''), phases: [], roster: { teams: [], players: [] } };
+  var p = { name: P(fl['m/name'], ''), teams: P(fl['m/teams'], null), key: P(fl['m/key'], null), start: P(fl['m/start'], ''), phases: [], roster: { teams: [], players: [], roles: P(fl['m/roles'], []) } };
   var phs = {}, getPh = function (k) { return phs[k] || (phs[k] = { name: 'Phase', notes: '', o: 0, items: [], owners: {}, rt: {} }); };
   Object.keys(fl).forEach(function (k) {
     var a = k.split('/'), v = fl[k];
