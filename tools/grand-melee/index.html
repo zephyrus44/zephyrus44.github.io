@@ -450,6 +450,9 @@ var MAP = JSON.parse(document.getElementById('gm-map').textContent);
 var EMBED = JSON.parse(document.getElementById('gm-plan').textContent);
 var REG = {}; MAP.r.forEach(function (r) { REG[r.id] = r; });
 var PAD = 10, VB0 = { x: -PAD, y: -PAD, w: MAP.W + PAD * 2, h: MAP.H + PAD * 2 };
+/* with the game map on, the view widens to show its picture frame */
+var VB_MAP = { x: VB0.x, y: VB0.y, w: VB0.w, h: VB0.h }, VB_FRAME = { x: -157.6, y: -142.5, w: 1128, h: 1123.2 };
+function applyBounds() { var b = st.bg ? VB_FRAME : VB_MAP; VB0.x = b.x; VB0.y = b.y; VB0.w = b.w; VB0.h = b.h; }
 var DRAFT_KEY = 'gm-planner-draft-v3';
 // plans edited on the old preview page carry over when they are newer
 try { var pv = JSON.parse(localStorage.getItem('gm-planner-preview-draft') || 'null'), lv = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (pv && pv.plan && (!lv || (pv.at || 0) > (lv.at || 0))) localStorage.setItem(DRAFT_KEY, JSON.stringify(pv)); localStorage.removeItem('gm-planner-preview-draft'); } catch (e) {}
@@ -510,6 +513,7 @@ var hist = [], fut = [], restoredBanner = null;
 var LV = { id: null, status: 'off', here: 0, db: null, room: null, pres: null, me: null, synced: null, z: {}, pending: null, msg: '' };
 st.keyOn = true; try { var kv = localStorage.getItem('gm-key-on'); if (kv) st.keyOn = kv === '1'; } catch (e) {}
 try { var mb = JSON.parse(localStorage.getItem('gm-mapbg') || 'null'); if (mb) { st.bg = !!mb.on; if (mb.op >= 15 && mb.op <= 100) st.bgOp = mb.op; } } catch (e) {}
+applyBounds();
 try { var ss = JSON.parse(sessionStorage.getItem('gm-ui') || 'null'); if (ss) { st.phase = ss.phase || 0; st.nums = ss.nums !== false; sessionStorage.removeItem('gm-ui'); } } catch (e) {}
 try {
   var dr = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
@@ -804,7 +808,7 @@ function boardSVG(owners, nums) {
   var L = lookPal(), cmd = st.look === 'cmd', NS = ' vector-effect="non-scaling-stroke"';
   var s = lookDefs(L) + '<rect x="' + VB0.x + '" y="' + VB0.y + '" width="' + VB0.w + '" height="' + VB0.h + '" fill="' + L.bg + '"/>';
   var bg = st.bg && (!st.exporting || MAP_IMG.data); ONBG = bg;
-  if (bg) s += '<image href="' + (st.exporting ? MAP_IMG.data : MAP_IMG.src) + '" x="' + VB0.x + '" y="' + VB0.y + '" width="' + VB0.w + '" height="' + VB0.h + '" preserveAspectRatio="none" opacity="' + (st.bgOp / 100) + '"/>';
+  if (bg) s += '<image href="' + (st.exporting ? MAP_IMG.data : MAP_IMG.src) + '" x="' + VB_FRAME.x + '" y="' + VB_FRAME.y + '" width="' + VB_FRAME.w + '" height="' + VB_FRAME.h + '" preserveAspectRatio="none" opacity="' + (st.bgOp / 100) + '"/>';
   s += '<g class="terrs">';
   MAP.r.forEach(function (r) {
     var fill = L.tile, stroke = L.line, sw = 1;
@@ -1587,7 +1591,7 @@ $('gm-fit').onclick = function () { fitView(); st.camTouched = false; renderMap(
 $('gm-undo').onclick = undo; $('gm-redo').onclick = redo;
 $('gm-nums').onchange = function (e) { st.nums = e.target.checked; renderMap(); };
 function saveMapBg() { try { localStorage.setItem('gm-mapbg', JSON.stringify({ on: st.bg, op: st.bgOp })); } catch (e) {} }
-$('gm-bg').onchange = function (e) { st.bg = e.target.checked; saveMapBg(); if (st.bg) mapImgData(); renderMap(); };
+$('gm-bg').onchange = function (e) { st.bg = e.target.checked; saveMapBg(); if (st.bg) mapImgData(); applyBounds(); fitView(); renderMap(); };
 $('gm-bgop').oninput = function (e) { st.bgOp = +e.target.value; saveMapBg(); renderMap(); };
 $('gm-ghost').onchange = function (e) { st.ghost = e.target.checked; renderMap(); };
 $('gm-keychk').onchange = function (e) { st.keyOn = e.target.checked; try { localStorage.setItem('gm-key-on', st.keyOn ? '1' : '0'); } catch (er) {} renderSel(); };
