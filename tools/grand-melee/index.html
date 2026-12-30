@@ -376,6 +376,7 @@ select.pin{border-color:var(--line);background:var(--bg);cursor:pointer;padding:
 .rlm .rlx{width:20px;height:20px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0;font-size:14px;line-height:1}
 .rlm .rlx:hover{color:var(--fg)}
 .rlnew .input{flex:1;width:auto}
+.lbin{resize:none;line-height:1.4;min-height:0;height:auto;font:inherit;padding-top:8px;padding-bottom:8px}
 .tmrow{display:flex;flex-direction:column;gap:6px;padding:4px 0 8px 9px}
 .tmchips{display:flex;flex-wrap:wrap;gap:6px}
 .tmchips button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 10px 4px 8px;font:500 12.5px inherit;font-family:inherit;cursor:pointer}
@@ -807,7 +808,7 @@ function boardSVG(owners, nums) {
   s += '<g class="terrs">';
   MAP.r.forEach(function (r) {
     var fill = L.tile, stroke = L.line, sw = 1;
-    if (bg) { s += '<path d="' + r.d + '" fill="' + (r.t === 'blocked' ? 'url(#gm-hatch)' : r.t === 'spawn' ? '#33363B' : 'transparent') + '"' + (r.t === 'blocked' ? ' fill-opacity=".4"' : r.t === 'spawn' ? ' fill-opacity=".78"' : '') + ' stroke="none"/>'; return; }
+    if (bg) { s += '<path d="' + r.d + '" fill="' + (r.t === 'blocked' ? 'url(#gm-hatch)' : 'transparent') + '"' + (r.t === 'blocked' ? ' fill-opacity=".4"' : '') + ' stroke="none"/>'; return; }
     if (r.t === 'spawn') fill = L.spawn;
     else if (r.t === 'blocked') fill = 'url(#gm-hatch)';
     else if (r.t === 'post') { fill = L.key; if (!cmd && POST_TINT[STRUCT]) { fill = '#221E18'; stroke = 'rgba(212,154,69,.45)'; } }
@@ -900,14 +901,17 @@ function opsPill(it) {
   if (!text) return null;
   var big = it.type === 'label', fs = (big ? 12 : 10.5) * (big ? (it.size || 1) : 1), h = fs * 1.75;
   var count = (it.label || tm) && ps.length ? ps.length : 0, dot = (it.type === 'arrow' || it.type === 'line' || it.type === 'border') ? it.color : null;
-  var w = tw(text, fs, 600) + fs * 1.5 + (dot ? fs * .9 : 0) + (count ? h * .95 : 0) + (big ? fs * .4 : 0);
+  var lines = String(text).split('\n').map(function (l) { return l.replace(/\s+$/, ''); }); while (lines.length > 1 && !lines[lines.length - 1]) lines.pop();
+  var tmax = 0; lines.forEach(function (l) { tmax = Math.max(tmax, tw(l || ' ', fs, 600)); });
+  if (lines.length > 1) h += (lines.length - 1) * fs * 1.3;
+  var w = tmax + fs * 1.5 + (dot ? fs * .9 : 0) + (count ? fs * 1.75 * .95 : 0) + (big ? fs * .4 : 0);
   var x, y;
   if (PIN[it.type]) { x = it.x + 17 * F; y = it.y - h * F / 2; }
   else if (big) { x = it.x - w * F / 2; y = it.y - h * F / 2; }
   else if (it.type === 'arrow' || it.type === 'line' || it.type === 'border') { var m = arrowMid(it); x = m.x + 8 * F; y = m.y - h * F - 2 * F; }
   else if (it.type === 'circle') { x = it.x - it.r * .72; y = it.y - it.r * .72 - h * F - 3 * F; }
   else { x = it.x; y = it.y - h * F - 4 * F; }
-  var g = { x: x, y: y, w: w * F, h: h * F, fs: fs * F, text: text, count: count, dot: dot, big: big };
+  var g = { x: x, y: y, w: w * F, h: h * F, fs: fs * F, text: text, lines: lines, count: count, dot: dot, big: big };
   leaderPlace(it, g, w * F, h * F);
   return g;
 }
@@ -929,11 +933,11 @@ function cmdChip(it) {
   return g;
 }
 function drawOpsPill(g, sel) {
-  var r = g.h / 2, s = '<rect x="' + g.x + '" y="' + g.y + '" width="' + g.w + '" height="' + g.h + '" rx="' + r + '" fill="' + lookPal().pill + '" stroke="' + (sel ? lookPal().sel : 'rgba(255,255,255,.12)') + '" stroke-width="' + S(sel ? 1.4 : 1) + '"/>';
+  var r = g.fs * .875, ml = g.lines && g.lines.length > 1, s = '<rect x="' + g.x + '" y="' + g.y + '" width="' + g.w + '" height="' + g.h + '" rx="' + (ml ? g.fs * .6 : g.h / 2) + '" fill="' + lookPal().pill + '" stroke="' + (sel ? lookPal().sel : 'rgba(255,255,255,.12)') + '" stroke-width="' + S(sel ? 1.4 : 1) + '"/>';
   var tx = g.x + g.fs * .75;
   if (g.dot) { s += '<circle cx="' + (g.x + g.fs * .8) + '" cy="' + (g.y + r) + '" r="' + (g.fs * .3) + '" fill="' + g.dot + '"/>'; tx = g.x + g.fs * 1.55; }
   if (g.big) s += '<rect x="' + g.x + '" y="' + g.y + '" width="' + (g.fs * .26) + '" height="' + g.h + '" rx="' + (g.fs * .13) + '" fill="#E8EAEE" fill-opacity=".55"/>', tx = g.x + g.fs * .95;
-  s += '<text x="' + tx + '" y="' + (g.y + r + g.fs * .36) + '" font-family="Geist, Inter, Arial, sans-serif" font-size="' + g.fs + '" font-weight="600" fill="#E8EAEE">' + esc(g.text) + '</text>';
+  (g.lines || [g.text]).forEach(function (l, k) { s += '<text x="' + tx + '" y="' + (g.y + r + g.fs * .36 + k * g.fs * 1.3) + '" font-family="Geist, Inter, Arial, sans-serif" font-size="' + g.fs + '" font-weight="600" fill="#E8EAEE">' + esc(l) + '</text>'; });
   if (g.count) { var cx = g.x + g.w - r; s += '<circle cx="' + cx + '" cy="' + (g.y + r) + '" r="' + (r * .74) + '" fill="#2E3542"/><text x="' + cx + '" y="' + (g.y + r + g.fs * .3) + '" text-anchor="middle" font-family="Geist, Arial, sans-serif" font-size="' + (g.fs * .8) + '" font-weight="700" fill="#E8EAEE">' + g.count + '</text>'; }
   return s;
 }
@@ -1217,7 +1221,8 @@ function renderSel() {
   if (!it) { el.innerHTML = ''; return; }
   var cols = []; plan.teams.forEach(function (t) { cols.push(t.color); }); DCOLS.forEach(function (c) { if (cols.map(function (x) { return x.toLowerCase(); }).indexOf(c.toLowerCase()) < 0) cols.push(c); });
   var h = '<div class="selcard"><div class="head"><b>' + esc(TYPE_NAME[it.type]) + '</b><button class="x" data-act="desel" aria-label="Close">×</button></div>';
-  h += '<input class="input" id="gm-item-label" maxlength="48" placeholder="' + (it.type === 'label' ? 'Text' : 'Label (optional), e.g. Squad 2 · 20:00') + '" value="' + esc(it.label || '') + '" aria-label="Label">';
+  var lbn = Math.min(6, Math.max(1, String(it.label || '').split('\n').length));
+  h += '<textarea class="input lbin" id="gm-item-label" maxlength="300" rows="' + lbn + '" placeholder="' + (it.type === 'label' ? 'Text. Press Enter for a new line' : 'Label (optional), e.g. Squad 2 · 20:00') + '" aria-label="Label">' + esc(it.label || '') + '</textarea>';
   h += '<div class="cols">' + cols.map(function (c) { return '<button style="background:' + c + '" data-icolor="' + c + '" aria-pressed="' + (c.toLowerCase() === (it.color || '').toLowerCase()) + '" aria-label="Color ' + c + '"></button>'; }).join('') + '</div>';
   var opts = '';
   if ((PIN[it.type] || it.type === 'label') && st.look !== 'classic')
@@ -1713,7 +1718,7 @@ document.addEventListener('input', function (e) {
   else if (t.dataset && t.dataset.rtname) key = 'rt' + t.dataset.rtname;
   else return;
   if (typing !== key) { commit(); typing = key; }
-  if (t.id === 'gm-item-label') { var it = findItem(st.sel); if (it) { it.label = t.value; renderMap(); } }
+  if (t.id === 'gm-item-label') { var it = findItem(st.sel); if (it) { it.label = t.value; t.rows = Math.min(6, Math.max(1, t.value.split('\n').length)); renderMap(); } }
   else if (t.id === 'gm-ph-name') { ph().name = t.value; var tt = document.querySelector('.goal.sel .tt'); if (tt) tt.textContent = t.value; }
   else if (t.id === 'gm-ph-notes') ph().notes = t.value;
   else if (t.dataset.key) { if (t.value.trim()) plan.key.labels[t.dataset.key] = t.value; else delete plan.key.labels[t.dataset.key]; }
@@ -1731,7 +1736,7 @@ document.addEventListener('keydown', function (e) {
   var tag = (e.target.tagName || '').toLowerCase(), inField = tag === 'input' || tag === 'textarea' || tag === 'select';
   if ((e.ctrlKey || e.metaKey) && !inField && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && !inField && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-  if (inField) { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.id === 'gm-item-label')) e.target.blur(); return; }
+  if (inField) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'gm-item-label')) e.target.blur(); return; }
   if (PL && e.key === 'Enter') { e.preventDefault(); plFinish(); return; }
   if (PL && e.key === 'Escape') { plCancel(); return; }
   if (PL && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); plUndo(); return; }
