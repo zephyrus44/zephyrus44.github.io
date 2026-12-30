@@ -807,7 +807,7 @@ function boardSVG(owners, nums) {
   s += '<g class="terrs">';
   MAP.r.forEach(function (r) {
     var fill = L.tile, stroke = L.line, sw = 1;
-    if (bg) { s += '<path d="' + r.d + '" fill="' + (r.t === 'blocked' ? 'url(#gm-hatch)' : r.t === 'spawn' ? '#1A1206' : 'transparent') + '"' + (r.t === 'blocked' ? ' fill-opacity=".4"' : r.t === 'spawn' ? ' fill-opacity=".3"' : '') + ' stroke="none"/>'; return; }
+    if (bg) { s += '<path d="' + r.d + '" fill="' + (r.t === 'blocked' ? 'url(#gm-hatch)' : r.t === 'spawn' ? '#33363B' : 'transparent') + '"' + (r.t === 'blocked' ? ' fill-opacity=".4"' : r.t === 'spawn' ? ' fill-opacity=".78"' : '') + ' stroke="none"/>'; return; }
     if (r.t === 'spawn') fill = L.spawn;
     else if (r.t === 'blocked') fill = 'url(#gm-hatch)';
     else if (r.t === 'post') { fill = L.key; if (!cmd && POST_TINT[STRUCT]) { fill = '#221E18'; stroke = 'rgba(212,154,69,.45)'; } }
