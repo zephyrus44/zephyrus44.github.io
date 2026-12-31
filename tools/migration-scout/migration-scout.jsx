@@ -171,6 +171,10 @@ const EL_INFO = {
   air:   { c: "#E8C468", name: "Air" },
 };
 const heroSlug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Each hero's page on dengsden.com. Most addresses are the hero's name; the
+// ones listed here go by a different name there.
+const DENG_SLUG = { "Iroh": "uncle-iroh", "Desna and Eska": "desna-eska" };
+const dengUrl = (n) => "https://dengsden.com/avatar/heroes/" + (DENG_SLUG[n] || heroSlug(n)) + "/";
 const heroInfo = (n) => HEROES[n] || { el: "air", roles: [] };
 const heroColor = (n) => (EL_INFO[heroInfo(n).el] || EL_INFO.air).c;
 const HERO_IMG = "/tools/hero-cycle/heroes/";
@@ -330,19 +334,26 @@ function useHeroPairs() {
   return tick;
 }
 
-// Portrait + name + element for one hero on one of the two events.
+// Portrait + name + element for one hero on one of the two events. Portrait and
+// name both open the hero's page; keyboard and screen readers get only the name.
 const HeroSlot = ({ label, name }) => {
   const c = heroColor(name);
   const el = EL_INFO[heroInfo(name).el] || EL_INFO.air;
   return (
     <div className="ms-hero">
-      <span className="ms-hero-pt" style={{ boxShadow: `0 0 0 2px ${c}` }}>
-        <img src={HERO_IMG + heroSlug(name) + ".webp"} alt="" width="48" height="48" loading="lazy"
-          onError={(e) => { e.currentTarget.style.display = "none"; }} />
-      </span>
+      <a className="ms-ptlink" href={dengUrl(name)} target="_blank" rel="noopener"
+        tabIndex={-1} aria-hidden="true" title={name + " on Deng's Den"}>
+        <span className="ms-hero-pt" style={{ boxShadow: `0 0 0 2px ${c}` }}>
+          <img src={HERO_IMG + heroSlug(name) + ".webp"} alt="" width="48" height="48" loading="lazy"
+            onError={(e) => { e.currentTarget.style.display = "none"; }} />
+        </span>
+      </a>
       <div className="ms-hero-txt">
         <div className="k">{label}</div>
-        <div className="ms-hero-name">{name}</div>
+        <div className="ms-hero-name">
+          <a className="ms-namelink" href={dengUrl(name)} target="_blank" rel="noopener"
+            title={name + " on Deng's Den"}>{name}</a>
+        </div>
         <div className="ms-hero-el" style={{ color: c }}>
           <span className="ms-dot" style={{ background: c }} />{el.name}
         </div>
@@ -1303,6 +1314,12 @@ export default function MigrationScout() {
     .ms-hero-pt { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex: none;
       background: var(--arc-line, #232934); display: block; }
     .ms-hero-pt img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.12); }
+    .ms-ptlink { display: block; flex: none; border-radius: 50%; transition: filter .15s; }
+    .ms-namelink { color: inherit; text-decoration: none; border-radius: 4px; transition: color .15s; }
+    .ms-ptlink:hover { filter: brightness(1.15); }
+    .ms-namelink:hover, .ms-ptlink:hover + div .ms-namelink { color: var(--arc-accent, #7EA0FF);
+      text-decoration: underline; text-underline-offset: 3px; }
+    .ms-namelink:focus-visible { outline: 2px solid var(--arc-accent, #7EA0FF); outline-offset: 3px; }
     .ms-hero-txt .k { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
       color: var(--arc-mut, #8B93A1); }
     .ms-hero-name { font-size: 15px; font-weight: 600; margin-top: 2px; }

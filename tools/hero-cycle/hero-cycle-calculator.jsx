@@ -156,6 +156,10 @@ function useHeroPairs() {
 const NO_PORTRAIT = new Set();
 const IMG_BASE = "tools/hero-cycle/heroes/";
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Each hero's page on dengsden.com. Most addresses are the hero's name; the
+// ones listed here go by a different name there.
+const DENG_SLUG = { "Iroh": "uncle-iroh", "Desna and Eska": "desna-eska" };
+const dengUrl = (n) => "https://dengsden.com/avatar/heroes/" + (DENG_SLUG[n] || slug(n)) + "/";
 const heroInfo = (n) => HEROES[n] || { el: "air", roles: [] };
 const heroColor = (n) => EL[heroInfo(n).el].c;
 
@@ -177,6 +181,19 @@ const Portrait = ({ name, size = 40 }) => {
   );
 };
 
+// Portrait and name both open the hero's page. Keyboard and screen readers get
+// only the name link, so each hero is one stop.
+const PortraitLink = ({ name, size }) => (
+  <a className="hc-ptlink" href={dengUrl(name)} target="_blank" rel="noopener"
+    tabIndex={-1} aria-hidden="true" title={name + " on Deng's Den"}>
+    <Portrait name={name} size={size} />
+  </a>
+);
+const NameLink = ({ name }) => (
+  <a className="hc-namelink" href={dengUrl(name)} target="_blank" rel="noopener"
+    title={name + " on Deng's Den"}>{name}</a>
+);
+
 const Roles = ({ name }) => {
   const { el, roles } = heroInfo(name);
   return (
@@ -194,10 +211,10 @@ const Roles = ({ name }) => {
 // Big hero block for the current event
 const HeroFeature = ({ name, label }) => (
   <div className="hc-feat">
-    <Portrait name={name} size={64} />
+    <PortraitLink name={name} size={64} />
     <div style={{ minWidth: 0 }}>
       <div className="hc-k">{label}</div>
-      <div className="hc-name">{name}</div>
+      <div className="hc-name"><NameLink name={name} /></div>
       <Roles name={name} />
     </div>
   </div>
@@ -206,10 +223,10 @@ const HeroFeature = ({ name, label }) => (
 // Compact hero for the schedule list
 const HeroRow = ({ name, label }) => (
   <div className="hc-hrow">
-    <Portrait name={name} size={36} />
+    <PortraitLink name={name} size={36} />
     <div style={{ minWidth: 0 }}>
       {label && <div className="hc-k" style={{ fontSize: 11.5 }}>{label}</div>}
-      <div className="hc-hname">{name}</div>
+      <div className="hc-hname"><NameLink name={name} /></div>
       <Roles name={name} />
     </div>
   </div>
@@ -503,6 +520,12 @@ export default function HeroCycleCalculator() {
       border-radius: 50%; overflow: hidden; background: var(--arc-raise, #1C222B); }
     .hc-pt img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.12); }
     .hc-pt-ph { font-weight: 700; }
+    .hc-ptlink { display: block; flex: none; border-radius: 50%; transition: filter .15s; }
+    .hc-namelink { color: inherit; text-decoration: none; border-radius: 4px; transition: color .15s; }
+    .hc-ptlink:hover { filter: brightness(1.15); }
+    .hc-namelink:hover, .hc-ptlink:hover + div .hc-namelink { color: var(--arc-accent, #7EA0FF);
+      text-decoration: underline; text-underline-offset: 3px; }
+    .hc-namelink:focus-visible { outline: 2px solid var(--arc-accent, #7EA0FF); outline-offset: 3px; }
     .hc-roles { display: flex; flex-wrap: wrap; gap: 5px; }
     .hc-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px;
       font-size: 11.5px; font-weight: 500; color: var(--arc-text-2, #C3C8D1); background: var(--arc-raise, #1C222B);
