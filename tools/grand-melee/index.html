@@ -283,6 +283,10 @@ svg#gm-svg{position:absolute;inset:0;width:100%;height:100%;display:block;user-s
 .imgbar b{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .imgbtns{display:flex;gap:6px;flex-wrap:wrap}
 .imgbtns .btn{min-height:36px}
+.imgparts{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.imgparts button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:5px 12px;min-height:32px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.imgparts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--fg)}
+.imgparts button[aria-pressed="false"]{text-decoration:line-through}
 .imgscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:10px;border:1px solid var(--line-strong);background:var(--bg)}
 .imgscroll img{display:block;width:100%;height:auto;-webkit-touch-callout:default;user-select:auto}
 @media (max-width:600px){.imgbar b{flex-basis:100%}.imgbtns{width:100%}.imgbtns .btn{flex:1;justify-content:center}}
@@ -511,7 +515,7 @@ var plan = normalize(clone(EMBED));
 var st = { bg: false, bgOp: 70, phase: 0, tool: 'select', color: null, team: 3, sel: null, view: clone(VB0), nums: true, ghost: false, dirty: false, canSave: null, confirm: null, picker: null, showImp: false };
 var hist = [], fut = [], restoredBanner = null;
 var LV = { id: null, status: 'off', here: 0, db: null, room: null, pres: null, me: null, synced: null, z: {}, pending: null, msg: '' };
-st.keyOn = true; try { var kv = localStorage.getItem('gm-key-on'); if (kv) st.keyOn = kv === '1'; } catch (e) {}
+st.pngHide = {}; st.keyOn = true; try { var kv = localStorage.getItem('gm-key-on'); if (kv) st.keyOn = kv === '1'; } catch (e) {}
 try { var mb = JSON.parse(localStorage.getItem('gm-mapbg') || 'null'); if (mb) { st.bg = !!mb.on; if (mb.op >= 15 && mb.op <= 100) st.bgOp = mb.op; } } catch (e) {}
 applyBounds();
 try { var ss = JSON.parse(sessionStorage.getItem('gm-ui') || 'null'); if (ss) { st.phase = ss.phase || 0; st.nums = ss.nums !== false; sessionStorage.removeItem('gm-ui'); } } catch (e) {}
@@ -1252,11 +1256,10 @@ function renderSel() {
 function renderShare() {
   var view = st.canSave === false;
   var h = liveBlock();
-  if (st.standalone) h += '<p class="sub">Your plan stays in this browser. To share it, copy a link: whoever opens it sees the whole plan, every phase.</p><div class="row"><button class="btn primary" data-act="copy-link">Copy share link</button><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
-  else if (!view) h += '<p class="sub">Save writes every phase into this page, so anyone you share the link with sees the latest plan.</p><div class="row"><button class="btn primary" data-act="save-page" ' + (st.dirty ? '' : 'disabled') + '>' + (st.dirty ? 'Save plan' : 'Plan saved') + '</button><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
-  else if (view) h += '<p class="sub">This view can’t save to the page. Copy the plan and send it to whoever owns the planner.</p><div class="row"><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
-  if (R().players.some(function (p) { return teamsAt(p).length; })) h += '<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gm-pngteams"' + (st.pngTeams !== false ? ' checked' : '') + '> Include team lists in phase images</label>';
-  if (R().players.some(function (p) { return teamsAt(p).length && p.power != null; })) h += '<label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="gm-pngpower"' + (st.pngPower !== false ? ' checked' : '') + '> Show power in images</label>';
+  if (st.standalone) h += '<p class="sub">Your plan stays in this browser. To share it, copy a link: whoever opens it sees the whole plan, every phase.</p><div class="row"><button class="btn primary" data-act="copy-link">Copy share link</button><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-map-png" title="Just the map and everything drawn on it, with no text around it">Image of map only</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
+  else if (!view) h += '<p class="sub">Save writes every phase into this page, so anyone you share the link with sees the latest plan.</p><div class="row"><button class="btn primary" data-act="save-page" ' + (st.dirty ? '' : 'disabled') + '>' + (st.dirty ? 'Save plan' : 'Plan saved') + '</button><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-map-png" title="Just the map and everything drawn on it, with no text around it">Image of map only</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
+  else if (view) h += '<p class="sub">This view can’t save to the page. Copy the plan and send it to whoever owns the planner.</p><div class="row"><button class="btn" data-act="save-png">Image of this phase</button><button class="btn" data-act="save-map-png" title="Just the map and everything drawn on it, with no text around it">Image of map only</button><button class="btn" data-act="save-plan-png">Image of whole plan</button></div>';
+  h += '<span class="note">Each preview has switches for the text around the map.</span>';
   h += '<div class="row"><button class="btn" data-act="copy-code">Copy full plan</button><button class="btn ghost" data-act="toggle-imp">Paste plan…</button></div>';
   if (st.showImp) h += '<textarea class="code" id="gm-imp" placeholder="Paste a copied plan here"></textarea><div class="row"><button class="btn primary" data-act="load-code">Load</button><span class="note" id="gm-impmsg"></span></div>';
   h += '<span class="ok" id="gm-cpmsg" hidden></span>';
@@ -1702,6 +1705,7 @@ var ACTS = {
   },
   'save-page': function (b) { savePage(b); },
   'save-png': function () { exportImage('phase'); },
+  'save-map-png': function () { exportImage('map'); },
   'save-plan-png': function () { exportImage('plan'); }
 };
 function movePhase(d) { var i = st.phase, j = i + d; if (j < 0 || j >= plan.phases.length) return; commit(); var t = plan.phases[i]; plan.phases[i] = plan.phases[j]; plan.phases[j] = t; st.phase = j; changed(); renderAll(); }
@@ -1849,6 +1853,25 @@ function itemListLines(phase) {
   });
   return out;
 }
+// the text around the map; each piece can be switched off in the preview
+var IMG_PARTS = [['title', 'Title'], ['sides', 'Team colors'], ['heads', 'Phase names'], ['orders', 'Orders'], ['marks', 'Markups list'], ['teams', 'Team lists'], ['power', 'Power'], ['key', 'Map key']];
+function imgOn(k) { return !st.imgBare && !st.pngHide[k]; }
+function imgHas(k, kind) {
+  var plural = kind === 'plan', phs = plural ? plan.phases : [ph()];
+  var listed = function (p) { return plural ? baseTeams(p).length || plan.phases.some(function (x, i) { return teamsAt(p, i).length; }) : teamsAt(p).length; };
+  if (k === 'heads') return plural;
+  if (k === 'orders') return phs.some(function (x) { return String(x.notes || '').trim(); });
+  if (k === 'marks') return phs.some(function (x) { return itemListLines(x).length; });
+  if (k === 'teams') return R().players.some(listed);
+  if (k === 'power') return imgOn('teams') && R().players.some(function (p) { return p.power != null && listed(p); });
+  if (k === 'key') return KEY_ROWS.some(function (r) { return !plan.key.hidden[r[0]]; });
+  return true;
+}
+function phaseMapSVG(phase, W, y, mapH) {
+  var savedF = F; F = st.look === 'classic' ? 0.85 * (VB0.w / W) * 1.9 : Math.max(0.75, 0.95 * VB0.w / W);
+  var s = '<svg x="0" y="' + y + '" width="' + W + '" height="' + mapH + '" viewBox="' + VB0.x + ' ' + VB0.y + ' ' + VB0.w + ' ' + VB0.h + '">' + boardSVG(phase.owners, st.nums) + itemsSVG(phase, null, null) + '</svg>';
+  F = savedF; return s;
+}
 function phaseImageBlock(idx, W, y0, C, withHead) {
   var phase = plan.phases[idx], mapH = Math.round(VB0.h * (W / VB0.w)), s = '', y = y0, maxCh = Math.floor((W - 48) / 9.2);
   if (withHead) {
@@ -1856,15 +1879,14 @@ function phaseImageBlock(idx, W, y0, C, withHead) {
     s += imgText(24, y + 64, phase.name, 28, C.fg, 700);
     y += 84;
   }
-  var savedF = F; F = st.look === 'classic' ? 0.85 * (VB0.w / W) * 1.9 : Math.max(0.75, 0.95 * VB0.w / W);
-  s += '<svg x="0" y="' + y + '" width="' + W + '" height="' + mapH + '" viewBox="' + VB0.x + ' ' + VB0.y + ' ' + VB0.w + ' ' + VB0.h + '">' + boardSVG(phase.owners, st.nums) + itemsSVG(phase, null, null) + '</svg>';
-  F = savedF; y += mapH;
-  var notes = wrapText(phase.notes, maxCh);
+  s += phaseMapSVG(phase, W, y, mapH); y += mapH;
+  var mapEnd = y;
+  var notes = imgOn('orders') ? wrapText(phase.notes, maxCh) : [];
   if (notes.length) {
     s += imgText(24, y + 36, 'ORDERS', 13, C.mu, 600, ' letter-spacing="1.8"'); y += 46;
     notes.forEach(function (l) { s += imgText(24, y + 20, l, 18, C.fg); y += 26; });
   }
-  var items = itemListLines(phase);
+  var items = imgOn('marks') ? itemListLines(phase) : [];
   if (items.length) {
     s += imgText(24, y + 36, 'MARKUPS', 13, C.mu, 600, ' letter-spacing="1.8"'); y += 46;
     items.forEach(function (it) {
@@ -1874,41 +1896,50 @@ function phaseImageBlock(idx, W, y0, C, withHead) {
       });
     });
   }
-  return { svg: s, h: y - y0 + 16 };
+  return { svg: s, h: y - y0 + (y > mapEnd ? 16 : 0), text: y > mapEnd };
 }
+function phaseFileName(end) { return ('grand-melee-phase-' + (st.phase + 1) + '-' + ph().name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '') + end + '.png'; }
 function buildPhaseSVG() {
   var C = imgColors(), W = 1600, y = 0, s = '';
-  s += imgText(24, 38, 'MURONG’S GRAND MELEE · PHASE ' + (st.phase + 1) + ' OF ' + plan.phases.length, 14, C.mu, 600, ' letter-spacing="1.8"');
-  s += imgText(24, 74, ph().name, 30, C.fg, 700) + imgText(24, 98, plan.name, 15, C.mu);
-  s += sidesLegend(W, 130, C); y = 146;
+  if (imgOn('title')) {
+    s += imgText(24, 38, 'MURONG’S GRAND MELEE · PHASE ' + (st.phase + 1) + ' OF ' + plan.phases.length, 14, C.mu, 600, ' letter-spacing="1.8"');
+    s += imgText(24, 74, ph().name, 30, C.fg, 700) + imgText(24, 98, plan.name, 15, C.mu); y = 98;
+  }
+  if (imgOn('sides')) { y = y ? y + 32 : 36; s += sidesLegend(W, y, C); }
+  if (y) y += 16;
   var pb = phaseImageBlock(st.phase, W, y, C, false); s += pb.svg; y += pb.h;
-  if (st.pngTeams !== false) { var tb = teamsImageBlock(W, y, C.fg, C.mu, st.phase); s += tb.svg; y += tb.h; }
-  var kb = keyImageBlock(W, y, C); s += kb.svg; y += kb.h + 12;
+  var end = y;
+  if (imgOn('teams')) { var tb = teamsImageBlock(W, y, C.fg, C.mu, st.phase); s += tb.svg; y += tb.h; }
+  if (imgOn('key')) { var kb = keyImageBlock(W, y, C); s += kb.svg; y += kb.h; }
+  if (pb.text || y > end) y += 12;
   return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + y + '" viewBox="0 0 ' + W + ' ' + y + '"><rect width="100%" height="100%" fill="' + C.bg + '"/>' + s + '</svg>', w: W, h: y,
-    name: ('grand-melee-phase-' + (st.phase + 1) + '-' + ph().name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '') + '.png' };
+    name: phaseFileName(st.imgBare ? '-map' : '') };
 }
 function buildPlanSVG() {
   // header across the top (title, sides, key beside teams), then the phases as a grid of cards
   var C = imgColors(), n = plan.phases.length;
   var cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4;
   var pad = 24, gap = 20, cellW = 760, W = pad * 2 + cols * cellW + (cols - 1) * gap, y = 0, s = '';
-  s += imgText(pad, 38, 'MURONG’S GRAND MELEE · BATTLE PLAN', 14, C.mu, 600, ' letter-spacing="1.8"');
-  s += imgText(pad, 76, plan.name, 32, C.fg, 700);
-  s += imgText(pad, 102, n + ' phase' + (n === 1 ? '' : 's') + ' · ' + plan.phases.map(function (p, i) { return (i + 1) + '. ' + p.name; }).join('   '), 15, C.mu);
-  s += sidesLegend(W, 136, C); y = 150;
-  var hasTeams = R().players.some(function (p) { return baseTeams(p).length || plan.phases.some(function (x, i) { return teamsAt(p, i).length; }); });
-  if (hasTeams && W >= 1400) {
+  if (imgOn('title')) {
+    s += imgText(pad, 38, 'MURONG’S GRAND MELEE · BATTLE PLAN', 14, C.mu, 600, ' letter-spacing="1.8"');
+    s += imgText(pad, 76, plan.name, 32, C.fg, 700);
+    s += imgText(pad, 102, n + ' phase' + (n === 1 ? '' : 's') + ' · ' + plan.phases.map(function (p, i) { return (i + 1) + '. ' + p.name; }).join('   '), 15, C.mu); y = 102;
+  }
+  if (imgOn('sides')) { y = y ? y + 34 : 36; s += sidesLegend(W, y, C); }
+  if (y) y += 14;
+  var hasTeams = imgOn('teams') && imgHas('teams', 'plan'), hasKey = imgOn('key') && imgHas('key', 'plan');
+  if (hasTeams && hasKey && W >= 1400) {
     var keyW = Math.round(Math.min(620, W * 0.3)), kb = keyImageBlock(keyW, 0, C), tb = teamsImageBlock(W - keyW, 0, C.fg, C.mu, 0, true);
     s += '<g transform="translate(0 ' + y + ')">' + kb.svg + '</g><g transform="translate(' + keyW + ' ' + y + ')">' + tb.svg + '</g>';
     y += Math.max(kb.h, tb.h);
   } else {
-    var kb2 = keyImageBlock(W, y, C); s += kb2.svg; y += kb2.h;
+    if (hasKey) { var kb2 = keyImageBlock(W, y, C); s += kb2.svg; y += kb2.h; }
     if (hasTeams) { var tb2 = teamsImageBlock(W, y, C.fg, C.mu, 0, true); s += tb2.svg; y += tb2.h; }
   }
   y += 20;
   for (var r = 0; r < n; r += cols) {
     var blocks = [], rowH = 0;
-    for (var j = 0; j < cols && r + j < n; j++) { var pb = phaseImageBlock(r + j, cellW, 0, C, true); blocks.push(pb); rowH = Math.max(rowH, pb.h); }
+    for (var j = 0; j < cols && r + j < n; j++) { var pb = phaseImageBlock(r + j, cellW, 0, C, imgOn('heads')); blocks.push(pb); rowH = Math.max(rowH, pb.h); }
     blocks.forEach(function (pb, j) {
       var x = pad + j * (cellW + gap), cid = 'gmcell' + r + '_' + j;
       s += '<clipPath id="' + cid + '"><rect x="' + x + '" y="' + y + '" width="' + cellW + '" height="' + rowH + '" rx="12"/></clipPath>';
@@ -1939,26 +1970,58 @@ function svgToPng(o) {
 var imgPrev = null;
 function closeImage() { var m = $('gm-imgmodal'); if (m) m.remove(); if (imgPrev) { URL.revokeObjectURL(imgPrev.url); imgPrev = null; } document.documentElement.style.overflow = ''; }
 function canShareFile(file) { try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch (e) { return false; } }
+function drawImage(kind) {
+  if (st.bg && !MAP_IMG.data) return mapImgData().then(function () { return drawImage(kind); });
+  var o, err = null;
+  st.exporting = true; st.imgBare = kind === 'map';
+  try { o = kind === 'plan' ? buildPlanSVG() : buildPhaseSVG(); } catch (e) { err = e; }
+  st.exporting = false; st.imgBare = false;
+  if (err) return Promise.reject(err);
+  return svgToPng(o).then(function (blob) {
+    var file = null; try { file = new File([blob], o.name, { type: 'image/png' }); } catch (e) {}
+    return { blob: blob, name: o.name, url: URL.createObjectURL(blob), file: file };
+  });
+}
+function imgPartsHTML(kind) {
+  if (kind === 'map') return '';
+  return '<span class="note">Show</span>' + IMG_PARTS.filter(function (x) { return imgHas(x[0], kind); }).map(function (x) {
+    return '<button data-part="' + x[0] + '" aria-pressed="' + imgOn(x[0]) + '">' + x[1] + '</button>';
+  }).join('');
+}
+var imgSeq = 0;
+function redrawImage(m, kind) {
+  var seq = ++imgSeq, saves = m.querySelectorAll('[data-img="share"],[data-img="dl"]');
+  var busy = function (on) { saves.forEach(function (b) { b.disabled = on; }); };
+  busy(true); // so a save never picks up the image from before the switch
+  drawImage(kind).then(function (o) {
+    if (seq !== imgSeq || !m.isConnected) { URL.revokeObjectURL(o.url); return; }
+    if (imgPrev) URL.revokeObjectURL(imgPrev.url);
+    imgPrev = o; m.querySelector('.imgscroll img').src = o.url; busy(false);
+  }, function () { if (seq === imgSeq) toast('Couldn’t draw the image.'); });
+}
 function exportImage(kind) {
   toast('Drawing the image…');
-  if (st.bg && !MAP_IMG.data) { mapImgData().then(function () { exportImage(kind); }); return; }
-  var o;
-  st.exporting = true;
-  try { o = kind === 'plan' ? buildPlanSVG() : buildPhaseSVG(); } catch (e) { st.exporting = false; toast('Couldn’t draw the image.'); return; }
-  st.exporting = false;
-  svgToPng(o).then(function (blob) {
+  drawImage(kind).then(function (o) {
     closeImage();
-    var file = null; try { file = new File([blob], o.name, { type: 'image/png' }); } catch (e) {}
-    imgPrev = { blob: blob, name: o.name, url: URL.createObjectURL(blob), file: file };
-    var share = file && canShareFile(file);
+    imgPrev = o;
+    var share = o.file && canShareFile(o.file);
     var m = document.createElement('div'); m.id = 'gm-imgmodal'; m.className = 'imgmodal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Image preview');
-    m.innerHTML = '<div class="imgbar"><b>' + (kind === 'plan' ? 'Whole plan' : 'Phase ' + (st.phase + 1) + ': ' + esc(ph().name)) + '</b><span class="imgbtns">' +
+    m.innerHTML = '<div class="imgbar"><b>' + (kind === 'plan' ? 'Whole plan' : 'Phase ' + (st.phase + 1) + ': ' + esc(ph().name) + (kind === 'map' ? ' (map only)' : '')) + '</b><span class="imgbtns">' +
       (share ? '<button class="btn primary" data-img="share">Save to Photos / Share</button><button class="btn" data-img="dl">Download</button>' : '<button class="btn primary" data-img="dl">Download</button>') +
-      '<button class="btn ghost" data-img="close">Close</button></span></div>' +
+      '<button class="btn ghost" data-img="close">Close</button></span>' + (kind === 'map' ? '' : '<div class="imgparts" role="group" aria-label="Information shown in the image">' + imgPartsHTML(kind) + '</div>') + '</div>' +
       '<div class="imgscroll"><img src="' + imgPrev.url + '" alt="Preview of the saved image"></div>' +
       (share ? '' : '<p class="imgnote">On a phone you can also press and hold the image to save it.</p>');
     document.body.appendChild(m); document.documentElement.style.overflow = 'hidden';
     m.addEventListener('click', function (e) {
+      var pt = e.target.closest('[data-part]');
+      if (pt) {
+        var k = pt.dataset.part;
+        if (st.pngHide[k]) delete st.pngHide[k]; else st.pngHide[k] = true;
+        try { localStorage.setItem('gm-png-hide', JSON.stringify(st.pngHide)); } catch (er) {}
+        m.querySelector('.imgparts').innerHTML = imgPartsHTML(kind);
+        var again = m.querySelector('[data-part="' + k + '"]'); if (again) again.focus();
+        redrawImage(m, kind); return;
+      }
       var b = e.target.closest('[data-img]'); if (!b) { if (e.target === m) closeImage(); return; }
       var a = b.dataset.img;
       if (a === 'close') closeImage();
@@ -2473,10 +2536,10 @@ function teamsImageBlock(W, y0, fg, mu, phi, withMoves) {
       var cx = 24 + j * colW, yy = y + 22, pw = x.ps.reduce(function (a, p) { return a + (p.power || 0); }, 0);
       svg += '<rect x="' + cx + '" y="' + (yy - 13) + '" width="14" height="14" rx="7" fill="' + x.t.color + '"/>';
       svg += '<text x="' + (cx + 22) + '" y="' + yy + '" font-family="Geist, Arial, sans-serif" font-size="18" font-weight="700" fill="' + fg + '">' + esc(x.t.name) + '</text>';
-      svg += '<text x="' + (cx + 22) + '" y="' + (yy + 20) + '" font-family="Geist, Arial, sans-serif" font-size="13" fill="' + mu + '">' + x.ps.length + (x.ps.length === 1 ? ' player' : ' players') + (pw && st.pngPower !== false ? ' · ' + fmtPower(pw) : '') + '</text>';
+      svg += '<text x="' + (cx + 22) + '" y="' + (yy + 20) + '" font-family="Geist, Arial, sans-serif" font-size="13" fill="' + mu + '">' + x.ps.length + (x.ps.length === 1 ? ' player' : ' players') + (pw && imgOn('power') ? ' · ' + fmtPower(pw) : '') + '</text>';
       var shown = x.ps.slice(0, maxRows);
       shown.forEach(function (p, k) {
-        svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + k * 22) + '" font-family="Geist, Arial, sans-serif" font-size="16" fill="' + fg + '">' + esc(p.name) + (roleNames(p).length ? '<tspan fill="#F4BF41" font-size="13" font-weight="600">  ' + esc(roleNames(p).join(', ').toUpperCase()) + '</tspan>' : '') + (p.power != null && st.pngPower !== false ? '<tspan fill="' + mu + '">  ' + fmtPower(p.power) + '</tspan>' : '') + '</text>';
+        svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + k * 22) + '" font-family="Geist, Arial, sans-serif" font-size="16" fill="' + fg + '">' + esc(p.name) + (roleNames(p).length ? '<tspan fill="#F4BF41" font-size="13" font-weight="600">  ' + esc(roleNames(p).join(', ').toUpperCase()) + '</tspan>' : '') + (p.power != null && imgOn('power') ? '<tspan fill="' + mu + '">  ' + fmtPower(p.power) + '</tspan>' : '') + '</text>';
       });
       var extra = x.ps.length - shown.length;
       if (extra > 0) svg += '<text x="' + (cx + 22) + '" y="' + (yy + 46 + shown.length * 22) + '" font-family="Geist, Arial, sans-serif" font-size="15" fill="' + mu + '">+' + extra + ' more</text>';
@@ -2524,11 +2587,7 @@ $('gm-sel').addEventListener('change', function (e) {
   var it = findItem(st.sel); if (!it) return;
   commit(); it.team = e.target.value; var t = rteam(it.team); if (t) it.color = t.color; changed(); renderMap(); renderSel();
 });
-$('gm-share').addEventListener('change', function (e) {
-  if (e.target.id === 'gm-pngteams') st.pngTeams = e.target.checked;
-  if (e.target.id === 'gm-pngpower') { st.pngPower = e.target.checked; try { localStorage.setItem('gm-png-power', st.pngPower ? '1' : '0'); } catch (er) {} }
-});
-try { if (localStorage.getItem('gm-png-power') === '0') st.pngPower = false; } catch (e) {}
+try { if (localStorage.getItem('gm-png-power') === '0') st.pngHide.power = true; var ih = JSON.parse(localStorage.getItem('gm-png-hide') || 'null'); if (ih && typeof ih === 'object') st.pngHide = ih; } catch (e) {}
 
 /* ---------- import players from Deng's Den (top 8 alliances per server, refreshed daily) ---------- */
 var DENG_BASE = 'https://raw.githubusercontent.com/zephyrus44/zephyrus44.github.io/deng-alliances/';
