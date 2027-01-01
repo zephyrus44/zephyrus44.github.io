@@ -105,8 +105,8 @@
    "release": "2026-10-28"
   },
   {
-   "wheel": "Asami Sato",
-   "tgl": "Tenzin",
+   "wheel": "Belle of the Ball Asami Sato",
+   "tgl": "Master of Ceremonies Tenzin",
    "el": "air",
    "unlock": 630,
    "release": "2026-11-25"
@@ -302,13 +302,13 @@
     "Hunt"
    ]
   },
-  "Tenzin": {
+  "Master of Ceremonies Tenzin": {
    "el": "air",
    "roles": [
     "Siege"
    ]
   },
-  "Asami Sato": {
+  "Belle of the Ball Asami Sato": {
    "el": "fire",
    "roles": [
     "Lead",

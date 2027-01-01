@@ -105,7 +105,7 @@ const EMBED_PAIRS = [
   { wheel: "Sapphire Fire Katara", tgl: "Mad King Bumi", el: "earth", unlock: 504, release: Date.UTC(2026, 6, 22) },
   { wheel: "Rangi", tgl: "Kelsang", el: "air", unlock: 546, release: Date.UTC(2026, 8, 16) },
   { wheel: "Yun", tgl: "Varrick", el: "water", unlock: 588, release: Date.UTC(2026, 9, 28) },
-  { wheel: "Asami Sato", tgl: "Tenzin", el: "air", unlock: 630, release: Date.UTC(2026, 10, 25) },
+  { wheel: "Belle of the Ball Asami Sato", tgl: "Master of Ceremonies Tenzin", el: "air", unlock: 630, release: Date.UTC(2026, 10, 25) },
 ];
 const EMBED_HEROES = {
   "Iroh": { el: "fire", roles: ["Garrison"] },
@@ -138,8 +138,8 @@ const EMBED_HEROES = {
   "Rangi": { el: "fire", roles: ["Siege"] },
   "Yun": { el: "earth", roles: ["Versatile"] },
   "Varrick": { el: "water", roles: ["Hunt"] },
-  "Tenzin": { el: "air", roles: ["Siege"] },
-  "Asami Sato": { el: "fire", roles: ["Lead", "Versatile"] },
+  "Master of Ceremonies Tenzin": { el: "air", roles: ["Siege"] },
+  "Belle of the Ball Asami Sato": { el: "fire", roles: ["Lead", "Versatile"] },
 };
 
 // Swapped for the live file by loadHeroPairs() when it resolves.

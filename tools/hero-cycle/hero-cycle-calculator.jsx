@@ -75,7 +75,7 @@ let PAIRS = [
   { wheel: "Sapphire Fire Katara",     tgl: "Mad King Bumi",  el: "earth", unlock: 504, release: Date.UTC(2026, 6, 22) },
   { wheel: "Rangi",                    tgl: "Kelsang",        el: "air",   unlock: 546, release: Date.UTC(2026, 8, 16) },
   { wheel: "Yun",                      tgl: "Varrick",        el: "water", unlock: 588, release: Date.UTC(2026, 9, 28) },
-  { wheel: "Asami Sato",               tgl: "Tenzin",         el: "air",   unlock: 630, release: Date.UTC(2026, 10, 25) },
+  { wheel: "Belle of the Ball Asami Sato", tgl: "Master of Ceremonies Tenzin", el: "air",   unlock: 630, release: Date.UTC(2026, 10, 25) },
 ];
 
 // Each hero's element and what they're used for. "Lead" = has a leader skill.
@@ -110,8 +110,8 @@ let HEROES = {
   "Rangi":                    { el: "fire",  roles: ["Siege"] },
   "Yun":                      { el: "earth", roles: ["Versatile"] },
   "Varrick":                  { el: "water", roles: ["Hunt"] },
-  "Tenzin":                   { el: "air",   roles: ["Siege"] },
-  "Asami Sato":               { el: "fire",  roles: ["Lead", "Versatile"] },
+  "Master of Ceremonies Tenzin": { el: "air", roles: ["Siege"] },
+  "Belle of the Ball Asami Sato": { el: "fire", roles: ["Lead", "Versatile"] },
 };
 const ROLE_INFO = {
   Lead: "Leader skill",
@@ -343,6 +343,11 @@ const pairByServer = (pairIdx, t) => {
 
 /* Keep the inputs in the address (e.g. ?server=1082), so a copied link opens
  * with the same inputs filled in. Empty values are left out. */
+// Names used in older shared links
+const OLD_HERO_SLUG = {
+  "tenzin": "master-of-ceremonies-tenzin",
+  "asami-sato": "belle-of-the-ball-asami-sato",
+};
 const urlParam = (k) => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
 function useShareParams(params) {
   const own = useMemo(() => { try { return location.pathname; } catch { return ""; } }, []);
@@ -433,7 +438,8 @@ export default function HeroCycleCalculator() {
   });
   useEffect(() => { try { localStorage.setItem("hc-mode", mode); } catch {} }, [mode]);
   const [hero, setHero] = useState(() => {
-    const u = urlParam("hero");
+    const q = urlParam("hero");
+    const u = OLD_HERO_SLUG[q] || q;
     return (u && heroList().find((h) => slug(h.name) === u)) || null;
   });
   useShareParams(mode === "hero"
